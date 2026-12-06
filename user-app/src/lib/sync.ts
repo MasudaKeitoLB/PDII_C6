@@ -1,0 +1,240 @@
+// サーバーへ 送る・サーバーから ログインで 取りこむ（設計の3章）。
+//
+// 送るのは 次のときだけ：開いたとき／ネットが もどったとき／画面が もどったとき／60秒ごと／変更が積まれて 10秒後（登録は すぐ）。
+// 失敗したら 2秒から 2倍ずつ（最大5分）待って やりなおす。送りきれていない分は ブラウザに 残っているので、閉じても なくならない。
+// 同時に 1つしか 走らせない。サーバーの関数は 何度 送っても 同じ結果になるように 作ってある。
+
+import { callRpc } from './server.ts';
+import { serverConfig } from './serverConfig.ts';
+import { newToken } from './ids.ts';
+import { nextBase, nextDelay, takeBatch } from './outbox.ts';
+import { adoptServerUser, findUser, markReceived } from './store';
+import { adoptAccount, ackSent, getAccount, getSyncData, isUuid, markRegistered, onQueued, setAccountState, trackGame, trackRegister } from './syncQueue.ts';
+import { birthdayText, mineOf, parsePulled, type RegisterPayload } from './syncMerge.ts';
+import type { AppUser, LoginCredentials } from './types.ts';
+
+const QUEUE_DELAY_MS = 10_000;
+const POLL_MS = 60_000;
+const HIDE_BATCH = 50;
+const MAX_ROUNDS = 20;
+
+interface RpcStatus {
+  status?: string;
+  received_at?: string;
+  seconds?: number;
+  skipped?: number;
+  user?: unknown;
+}
+
+let started = false;
+let running = false;
+let rerun = false;
+let timer: number | null = null;
+let dueAt = Infinity;
+let backoff: number | null = null;
+/** 失敗したあと この時刻までは 送らない（60秒ごと・画面が もどったとき などでは 早めない） */
+let blockedUntil = 0;
+
+/**
+ * 次に送る時刻を決める（もっと早い予定が すでに あるときは そのまま）。
+ * force：失敗のあとの 待ち時間を 無視して 送る（ネットが もどったとき・ログインしたとき）
+ */
+function schedule(delayMs: number, force = false): void {
+  let at = Date.now() + delayMs;
+  if (!force && blockedUntil > at) at = blockedUntil;
+  if (timer !== null) {
+    if (dueAt <= at) return;
+    window.clearTimeout(timer);
+  }
+  dueAt = at;
+  timer = window.setTimeout(
+    () => {
+      timer = null;
+      dueAt = Infinity;
+      void flush();
+    },
+    Math.max(0, at - Date.now()),
+  );
+}
+
+function registerArgs(userId: string, token: string, payload: RegisterPayload) {
+  return {
+    p_user_id: userId,
+    p_device_id: getSyncData().deviceId,
+    p_token: token,
+    p_profile: payload.profile,
+    p_shares: payload.shares,
+    p_game: payload.game,
+    p_registered_at: payload.registeredAt,
+  };
+}
+
+function received(userId: string, at: unknown): void {
+  if (typeof at === 'string') markReceived(userId, at);
+}
+
+/** 1人分を 送る。通信の失敗なら false（あとで やりなおす） */
+async function flushAccount(userId: string): Promise<boolean> {
+  const account = getAccount(userId);
+  if (!account || account.state !== 'active') return true;
+
+  if (!account.registered) {
+    if (!account.register) {
+      setAccountState(userId, 'rejected');
+      return true;
+    }
+    const res = await callRpc<RpcStatus>('hoho_register_user', registerArgs(userId, account.token, account.register));
+    if (!res.ok) return false;
+    if (res.data.status !== 'ok') {
+      // 利用者ID の重なり・値の不正：このまま 送りつづけても 通らないので、この端末の中だけで 使う
+      setAccountState(userId, 'rejected');
+      return true;
+    }
+    markRegistered(userId);
+    received(userId, res.data.received_at);
+  }
+
+  for (let round = 0; round < MAX_ROUNDS; round++) {
+    const batch = takeBatch(getSyncData().outbox, userId);
+    if (batch.length === 0) return true;
+    const res = await callRpc<RpcStatus>('hoho_push_changes', { p_token: account.token, p_changes: batch.map((item) => item.body) });
+    if (!res.ok) return false;
+    if (res.data.status === 'ok') {
+      // サーバーが 受けとらなかった項目（日付が 範囲の外 など）は 何度 送っても 通らないので、知らせて 消す
+      if (typeof res.data.skipped === 'number' && res.data.skipped > 0) console.warn(`サーバーが ${res.data.skipped}件を 受けとりませんでした`);
+      ackSent(batch);
+      received(userId, res.data.received_at);
+      continue;
+    }
+    if (res.data.status === 'invalid_token') {
+      // サーバーが この端末の合言葉を 知らない：入りなおすと また送れる。記録は この端末に 残す
+      setAccountState(userId, 'invalid');
+      return true;
+    }
+    return false;
+  }
+  return true;
+}
+
+export async function flush(): Promise<void> {
+  if (serverConfig.status !== 'on') return;
+  if (running) {
+    rerun = true;
+    return;
+  }
+  running = true;
+  let failed = false;
+  try {
+    for (const userId of Object.keys(getSyncData().accounts)) {
+      if (!(await flushAccount(userId))) failed = true;
+    }
+  } catch (e) {
+    // 思わぬ失敗（保存できない など）でも 止めずに あとで やりなおす
+    console.error('記録を サーバーに 送れませんでした', e);
+    failed = true;
+  } finally {
+    running = false;
+  }
+  if (failed) {
+    const delay = nextDelay(backoff);
+    backoff = nextBase(backoff);
+    blockedUntil = Date.now() + delay;
+    rerun = false;
+    // 失敗の前に 入っていた 早い予定は 取りけして、待ち時間のあとに 1回だけ やりなおす
+    if (timer !== null) {
+      window.clearTimeout(timer);
+      timer = null;
+      dueAt = Infinity;
+    }
+    schedule(delay, true);
+    return;
+  }
+  backoff = null;
+  blockedUntil = 0;
+  if (rerun) {
+    rerun = false;
+    schedule(0);
+  }
+}
+
+/** 画面が隠れる・閉じるとき：ページが なくなっても 送りきる（keepalive）。送れたかは 見届けない（あとで もう一度 送っても 同じ結果） */
+export function sendOnHide(): void {
+  if (serverConfig.status !== 'on') return;
+  const data = getSyncData();
+  for (const [userId, account] of Object.entries(data.accounts)) {
+    if (account.state !== 'active') continue;
+    if (!account.registered) {
+      if (account.register) {
+        void callRpc<RpcStatus>('hoho_register_user', registerArgs(userId, account.token, account.register), { keepalive: true }).then((res) => {
+          if (res.ok && res.data.status === 'ok') markRegistered(userId);
+        });
+      }
+      continue;
+    }
+    const batch = takeBatch(data.outbox, userId, HIDE_BATCH);
+    if (batch.length === 0) continue;
+    void callRpc<RpcStatus>('hoho_push_changes', { p_token: account.token, p_changes: batch.map((item) => item.body) }, { keepalive: true }).then((res) => {
+      if (res.ok && res.data.status === 'ok') ackSent(batch);
+    });
+  }
+}
+
+/** アプリを開いたときに 1回 呼ぶ。サーバーに つながらない設定のときは 何もしない */
+export function startSync(): void {
+  if (started || serverConfig.status !== 'on') return;
+  started = true;
+  onQueued((urgent) => schedule(urgent ? 0 : QUEUE_DELAY_MS));
+  window.addEventListener('online', () => schedule(0, true));
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') schedule(0);
+  });
+  window.setInterval(() => schedule(0), POLL_MS);
+  schedule(0);
+}
+
+// ---------- ログイン ----------
+
+export type ServerLoginOutcome = { status: 'ok' } | { status: 'mismatch' } | { status: 'wait'; seconds: number } | { status: 'offline' };
+
+/**
+ * この端末に 記録が ない人が 入るとき：サーバーに 名前・誕生日（・文字）を 送り、合えば 記録を この端末に 取りこむ。
+ * どれが合わなかったかは 返さない（N-13）。まちがいが つづくと サーバーが 待たせる（status: wait）
+ */
+export async function loginOnServer(credentials: LoginCredentials): Promise<ServerLoginOutcome> {
+  const token = newToken();
+  const res = await callRpc<RpcStatus>('hoho_login_user', {
+    p_name: credentials.name,
+    p_birthday: birthdayText(credentials.birthday),
+    p_letter: credentials.letter,
+    p_device_id: getSyncData().deviceId,
+    p_token: token,
+  });
+  if (!res.ok) return { status: 'offline' };
+  if (res.data.status === 'wait') return { status: 'wait', seconds: Math.max(1, Math.floor(Number(res.data.seconds)) || 60) };
+  if (res.data.status !== 'ok') return { status: 'mismatch' };
+  const pulled = parsePulled(res.data.user);
+  // 形のちがう返事は 使わない（こわれた記録を 端末に 入れない）
+  if (!pulled) return { status: 'offline' };
+  adoptAccount(pulled.userId, token, mineOf(pulled.days));
+  const adopted = adoptServerUser(pulled);
+  // この端末の ゲームのほうが 進んでいれば 送る（サーバーは 進んでいるほうを 残すので、同じでも かまわない）
+  trackGame(adopted);
+  schedule(0, true);
+  return { status: 'ok' };
+}
+
+/**
+ * この端末にいる人で 入ったあと、サーバーと つながっていない人なら 裏で つなぎなおす。
+ * - 合言葉を サーバーが 知らない（invalid）・送る記録が こわれて 合言葉が ない：サーバーで ログインして 取りこみなおす
+ * - サーバーに いない人（つながらない設定のときに 登録した人など）：いま 登録する
+ */
+export async function reconnectAfterLocalLogin(user: AppUser, credentials: LoginCredentials): Promise<void> {
+  if (serverConfig.status !== 'on' || user.sample || !isUuid(user.id)) return;
+  const account = getAccount(user.id);
+  if (account && account.state !== 'invalid') return;
+  const result = await loginOnServer(credentials);
+  if (result.status === 'mismatch' && !account) {
+    const latest = findUser(user.id);
+    if (latest) trackRegister(latest);
+  }
+}

@@ -26,11 +26,29 @@ npm run dev
 | `npm test` | 歩数を数える関数・端末の見分け・案内の出し分けの 単体テスト（`src/lib/*.test.ts`） |
 | `npm run e2e` | 全ボタンの動作テスト（`e2e/buttons.e2e.mjs`）。先に `npm run dev:e2e` で開発サーバーを起動しておく。入っている Chrome を使う（Edge は `E2E_CHANNEL=msedge`、別のアドレスは `BASE=…`） |
 
-### サーバーの接続（準備中：[設計](../docs/設計-タスク1-サーバー接続.md)）
+### サーバーの接続（[設計](../docs/設計-タスク1-サーバー接続.md)）
 
-- 接続の値は `.env.example` を `.env.local` に写して入れます。`.env.local` は git に入りません。値はチャットやコードに貼らないでください。
+- 接続の値は `.env.example` を `.env.local` に写して入れます。`.env.local` は git に入りません。値はチャットやコードに貼らないでください。ブラウザに入れてよいのは publishable key だけです（secret key・service_role は 入れると 起動しません）。
 - 値が空のあいだは、今までどおり ブラウザの中だけで動きます。
 - 動作テスト（`dev:e2e`）とデモの1ファイル版（`build:demo`）は、`.env.e2e`・`.env.demo` で値を空にするので、接続の値は入りません。
+- サーバーの表と関数は `supabase/migrations/20261204120000_hoho_user_sync.sql`。Supabase の SQL Editor で そのまま実行します（何度 実行しても 同じ結果）。表は 公開キーから 読めず、ブラウザは `hoho_` で始まる 関数だけを 呼びます。
+- 送るもの：登録・その日の この端末の歩数・冒険の進み・プロフィール・記録を見せる相手。送れないときは ブラウザに 残し、つながったときに 送ります。別の端末では 名前・誕生日・文字で ログインすると 記録が もどります。
+- 管理者画面は まだ サーバーに つないでいません（ブラウザの中の デモのデータのまま）。
+
+| コマンド | 内容 |
+| --- | --- |
+| `node scripts/check-server.mjs` | `.env.local` の サーバーに SQL が 入ったかを 確かめる（データは 作らない。キーは 表示しない） |
+| `node scripts/check-server.mjs --write` | 「確認用 テスト」を 1人 作って 登録から ログインまで 通す（作った人は チームで 消す） |
+| `npm run e2e:sync` | にせの サーバーで 同期を 確かめる（`.env.e2e-sync`。本物の サーバーには つながない） |
+
+### 公開（GitHub Pages）
+
+いまの公開先：<https://rauruokitani.github.io/hoho-play/>（リポジトリ `RauruOkitani/hoho-play` に ビルドした ファイルだけを 置いています）
+
+1. `.env.local` に 接続の値を 入れて `npm run build`
+2. `dist/` の中身を `hoho-play` に 写して（`.nojekyll` は 残す）コミット・プッシュ。1分ほどで 反映されます
+
+同じ github.io の アドレスの下にある ページは ブラウザの保存場所（localStorage）を 共有します。ほかのページを 同じアカウントで 公開するときは 気をつけてください。
 
 ## デモの使い方（確認用パネル）
 

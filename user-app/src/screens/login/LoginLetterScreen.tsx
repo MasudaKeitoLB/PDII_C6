@@ -34,7 +34,7 @@ export function LoginLetterScreen() {
       footer={
         <>
           {showError && !loginDraft.letter && <FieldMessage>文字を 1つ 選んでください</FieldMessage>}
-          {failed && <LoginFailedMessage withLetter />}
+          {failed && <LoginFailedMessage withLetter failure={failed} />}
           <Button withArrow onClick={enter} disabled={busy}>
             アプリに入る
           </Button>
