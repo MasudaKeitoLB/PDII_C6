@@ -12,6 +12,12 @@ body,
   height: 100%;
 }
 
+html,
+body {
+  overscroll-behavior: none;
+  background: var(--page-bg, var(--color-white));
+}
+
 body {
   margin: 0;
   background: var(--page-bg, var(--color-white));

@@ -41,11 +41,39 @@ const BACKGROUNDS: Record<ScreenBackground, string> = {
 export function Screen({ title, background = 'white', onBack, backLabel, progress, scene, footer, footerGap, footerBottom, tab, overlay, children }: ScreenProps) {
   const hasHeader = Boolean(onBack || progress);
   const sectionRef = useRef<HTMLElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     // 画面がかわったら、キーボードや読み上げの位置を 新しい画面に移す（入力欄がある画面は 入力欄のまま）
     const section = sectionRef.current;
     if (section && !section.contains(document.activeElement)) section.focus({ preventScroll: true });
+  }, []);
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+
+    let startY = 0;
+
+    const onTouchStart = (e: TouchEvent) => {
+      if (e.touches.length === 1) {
+        startY = e.touches[0].clientY;
+      }
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (e.touches.length !== 1) return;
+      const currentY = e.touches[0].clientY;
+      if (el.scrollTop <= 0 && currentY > startY && e.cancelable) {
+        e.preventDefault();
+      }
+    };
+
+    el.addEventListener('touchstart', onTouchStart, { passive: true });
+    el.addEventListener('touchmove', onTouchMove, { passive: false });
+    return () => {
+      el.removeEventListener('touchstart', onTouchStart);
+      el.removeEventListener('touchmove', onTouchMove);
+    };
   }, []);
 
   return (
@@ -56,7 +84,7 @@ export function Screen({ title, background = 'white', onBack, backLabel, progres
       style={{ '--screen-bg': BACKGROUNDS[background] } as CSSProperties}
       aria-label={title}
     >
-      <div className={styles.scroll}>
+      <div ref={scrollRef} className={styles.scroll}>
         {scene}
         {hasHeader && (
           <header className={styles.header}>

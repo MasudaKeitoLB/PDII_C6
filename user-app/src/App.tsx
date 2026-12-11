@@ -203,7 +203,7 @@ export function App() {
 
   useEffect(() => {
     const edge = locked ? 'var(--color-navy)' : (EDGE_COLOR[route] ?? 'var(--color-white)');
-    document.body.style.setProperty('--page-bg', wide ? 'var(--color-desk)' : edge);
+    document.documentElement.style.setProperty('--page-bg', wide ? 'var(--color-desk)' : edge);
   }, [route, wide, locked]);
 
   if (!wide) {
