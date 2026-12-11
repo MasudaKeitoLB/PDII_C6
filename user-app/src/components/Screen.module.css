@@ -17,7 +17,7 @@
   min-height: 0;
   overflow-x: hidden;
   overflow-y: auto;
-  overscroll-behavior: contain;
+  overscroll-behavior: none;
 }
 
 /* 戻るボタンと進み具合。デモの枠では ステータスバーの下 y=54 から始まる */
