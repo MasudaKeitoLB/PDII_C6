@@ -166,6 +166,12 @@ function ScreenStack({ locked }: { locked: boolean }) {
   );
 }
 
+/**
+ * 確認パネル（デモ用のボタン・管理者画面へのリンク）は 開発・動作テスト・デモのときだけ出す。
+ * 公開用のビルド（vite build の production）では 出さない（だれでも 開いて 使うため）
+ */
+const SHOW_DEMO_PANEL = import.meta.env.MODE !== 'production';
+
 export function App() {
   const { route, user, walk } = useAppState();
   const wide = useWideLayout();
@@ -210,10 +216,10 @@ export function App() {
 
   return (
     <div className={styles.desk}>
-      <DemoPanel />
+      {SHOW_DEMO_PANEL && <DemoPanel />}
       <main className={styles.deskMain}>
         {pc ? (
-          <PcFrame reserve={DEMO_PANEL_RESERVE}>
+          <PcFrame reserve={SHOW_DEMO_PANEL ? DEMO_PANEL_RESERVE : 32}>
             <ScreenStack locked={false} />
           </PcFrame>
         ) : (

@@ -6,9 +6,10 @@ artifact
 *.tsbuildinfo
 
 # サーバーの接続の値（.env.local など）は git に入れない。
-# 入れてよいのは、値の入っていない下の3つだけ。
+# 入れてよいのは、値の入っていない下の3つと、にせのサーバーを指す .env.e2e-sync だけ。
 .env
 .env.*
 !.env.example
 !.env.e2e
 !.env.demo
+!.env.e2e-sync

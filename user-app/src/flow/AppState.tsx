@@ -6,6 +6,7 @@ import { checkMotionAccess, recheckMotionAccess, requestSensorPermissions, watch
 import { playSound } from '../lib/sound';
 import { readJson, writeJson } from '../lib/storage';
 import { ensureSampleData, findUser, getStore, recordSteps, useStore } from '../lib/store';
+import { sendOnHide } from '../lib/sync';
 import type { AdminAccount, AppUser, Birthday, Gender, ShareConsent } from '../lib/types';
 import { isRouteId, loginSteps, registerSteps, routeInfo, type RouteId } from './routes';
 import { useStepSensor } from './useStepSensor';
@@ -356,6 +357,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       setPageVisible(visible);
       if (!visible) {
         flushSteps();
+        // 数えた分は ページが 閉じても サーバーに 届くように ここで 送りはじめる（サーバーに つながない設定では 何もしない）
+        sendOnHide();
         clearWalkTimers();
         walkSource.current = null;
         if (walkRef.current !== 'idle') setWalk('idle');
@@ -365,8 +368,17 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         recheckQuietly();
       }
     };
+    // タブを閉じる・ページを はなれるときは visibilitychange が 来ないことがあるので pagehide でも 送る（iPhone の Safari）
+    const onPageHide = () => {
+      flushSteps();
+      sendOnHide();
+    };
     document.addEventListener('visibilitychange', onVisibility);
-    return () => document.removeEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', onPageHide);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', onPageHide);
+    };
   }, [showResultIfAny, recheckQuietly]);
 
   // ログアウトしたときや ほかの人に かわったときは 歩いている状態を やめる（前の人の歩数は 前の人に入れる）

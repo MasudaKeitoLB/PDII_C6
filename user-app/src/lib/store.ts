@@ -5,9 +5,13 @@
 import { useSyncExternalStore } from 'react';
 import { dayKey, now as currentTime } from './dates';
 import { clearPending, isGameRecord, newGame, normalizeGame, startLap, walk } from './game';
+import { newUuid } from './ids';
 import { fnv1a } from './random';
 import { buildSampleUsers, gameSeed, SAMPLE_CARE_MANAGER_ID, SAMPLE_FACILITY_ID, sampleHistory } from './sampleData';
+import { serverConfig } from './serverConfig';
 import { readJson, removeKey, writeJson } from './storage';
+import { userFromPulled, type PulledUser } from './syncMerge';
+import { clearSyncData, isTracked, trackGame, trackProfile, trackRegister, trackShare, trackSteps } from './syncQueue';
 import type { AppUser, LoginCredentials, Profile, ShareTarget, TextSize } from './types';
 
 const STORE_KEY = 'hoho.v2';
@@ -150,7 +154,8 @@ export function ensureSampleData(at: Date = currentTime()): void {
 
 function newAppUser(profile: Profile, agreed: boolean, at: Date, id?: string): AppUser {
   const iso = at.toISOString();
-  const userId = id ?? `u_${at.getTime().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+  // サーバーでも 同じ ID で 引くので UUID にする（前の試作から うつした人は 前の ID のまま）
+  const userId = id ?? newUuid();
   return {
     ...profile,
     name: profile.name.trim(),
@@ -183,12 +188,36 @@ function updateUser(id: string, fn: (u: AppUser) => AppUser): AppUser | null {
   return updated;
 }
 
+/** サーバーに つながる設定のときだけ、サーバーに送る変更を ためる（つながらない設定では 今までどおり ブラウザの中だけ） */
+function whenConnected(fn: () => void): void {
+  if (serverConfig.status === 'on') fn();
+}
+
 // ---------- 利用者アプリ ----------
 
 export function registerAppUser(profile: Profile, agreed: boolean, at: Date = currentTime()): AppUser {
   const user = newAppUser(profile, agreed, at);
   commit({ ...state, users: [...state.users, user], sessionUserId: user.id });
+  whenConnected(() => trackRegister(user));
   return user;
+}
+
+/** サーバーに ある人を この端末に 取りこんで ログインする（別の端末で 登録した人が 入るとき）。同じ人が この端末に いれば 歩数とゲームを 合わせる */
+export function adoptServerUser(pulled: PulledUser): AppUser {
+  const local = findUser(pulled.userId);
+  const user = userFromPulled(pulled, local, { facilityId: SAMPLE_FACILITY_ID, careManagerId: SAMPLE_CARE_MANAGER_ID });
+  const users = local ? state.users.map((u) => (u.id === user.id ? user : u)) : [...state.users, user];
+  commit({ ...state, users, sessionUserId: user.id });
+  return user;
+}
+
+/** サーバーが 記録を 受け取った日時を 入れる（N-19「最後に記録を受け取った日時」） */
+export function markReceived(id: string, receivedAt: string): void {
+  const at = Date.parse(receivedAt);
+  if (Number.isNaN(at)) return;
+  const user = findUser(id);
+  if (!user || (user.lastSyncAt !== null && Date.parse(user.lastSyncAt) >= at)) return;
+  updateUser(id, (u) => ({ ...u, lastSyncAt: new Date(at).toISOString() }));
 }
 
 function sameBirthday(a: LoginCredentials['birthday'], b: LoginCredentials['birthday']) {
@@ -199,12 +228,14 @@ function sameBirthday(a: LoginCredentials['birthday'], b: LoginCredentials['birt
  * 名前・誕生日（・文字）が すべて合う人がいれば ログインする。
  * どれが合わなかったかは 返さない（なりすまし対策 N-13）。同じ人が登録しなおしたときは 新しい登録で入る。
  */
-export function loginAppUser(credentials: LoginCredentials): AppUser | null {
+export function loginAppUser(credentials: LoginCredentials, options: { includeSamples?: boolean } = {}): AppUser | null {
   const name = normalizeName(credentials.name);
+  const includeSamples = options.includeSamples ?? true;
   const user = [...state.users]
     .reverse()
     .find(
       (u) =>
+        (includeSamples || !u.sample) &&
         normalizeName(u.name) === name &&
         sameBirthday(u.birthday, credentials.birthday) &&
         (credentials.letter === null || u.letter === null || u.letter === credentials.letter),
@@ -225,15 +256,22 @@ export function loginAs(id: string): void {
 /** 歩数を記録する（M-03）。日ごとの記録・最終受信・冒険が すすむ */
 export function recordSteps(id: string, steps: number, at: Date = currentTime()): AppUser | null {
   if (steps <= 0) return findUser(id);
-  return updateUser(id, (u) => {
-    const key = dayKey(at);
-    return {
-      ...u,
-      days: { ...u.days, [key]: (u.days[key] ?? 0) + steps },
-      lastSyncAt: at.toISOString(),
-      game: walk(u.game, steps),
-    };
-  });
+  const key = dayKey(at);
+  // サーバーに 送っている人は「最後に受け取った日時」を サーバーが 受け取ったときに かえる（markReceived）
+  const sent = isTracked(id);
+  const updated = updateUser(id, (u) => ({
+    ...u,
+    days: { ...u.days, [key]: (u.days[key] ?? 0) + steps },
+    lastSyncAt: sent ? u.lastSyncAt : at.toISOString(),
+    game: walk(u.game, steps),
+  }));
+  if (updated) {
+    whenConnected(() => {
+      trackSteps(id, key, steps, at);
+      trackGame(updated, at);
+    });
+  }
+  return updated;
 }
 
 /** 冒険の成果を見おわった */
@@ -243,25 +281,31 @@ export function finishAdventure(id: string): void {
 
 /** 次の巡りを はじめる（はつひのでを こえた人だけ。レベル・ポイント・会った回数は そのまま） */
 export function startNextLap(id: string): void {
-  updateUser(id, (u) => ({ ...u, game: startLap(u.game) }));
+  const updated = updateUser(id, (u) => ({ ...u, game: startLap(u.game) }));
+  if (updated) whenConnected(() => trackGame(updated));
 }
 
 export function setTextSize(id: string, textSize: TextSize): void {
-  updateUser(id, (u) => ({ ...u, textSize }));
+  const updated = updateUser(id, (u) => ({ ...u, textSize }));
+  if (updated) whenConnected(() => trackProfile(updated));
 }
 
 /** 記録を見せる相手ごとに 見せる／やめる（M-14・N-14：いつでもやめられる） */
 export function setShare(id: string, target: ShareTarget, agreed: boolean, at: Date = currentTime()): void {
-  updateUser(id, (u) => ({ ...u, shares: { ...u.shares, [target]: { agreed, changedAt: at.toISOString() } } }));
+  const changedAt = at.toISOString();
+  const updated = updateUser(id, (u) => ({ ...u, shares: { ...u.shares, [target]: { agreed, changedAt } } }));
+  if (updated) whenConnected(() => trackShare(id, target, agreed, changedAt));
 }
 
 /** 1日の目標歩数（M-19）。本人も 管理者側も 変えられる */
 export function setGoal(id: string, steps: number): void {
-  updateUser(id, (u) => ({ ...u, dailyGoalSteps: steps }));
+  const updated = updateUser(id, (u) => ({ ...u, dailyGoalSteps: steps }));
+  if (updated) whenConnected(() => trackProfile(updated));
 }
 
 export function updateProfile(id: string, patch: Partial<Pick<AppUser, 'name' | 'nickname' | 'heightCm' | 'weightKg'>>): void {
-  updateUser(id, (u) => ({ ...u, ...patch }));
+  const updated = updateUser(id, (u) => ({ ...u, ...patch }));
+  if (updated) whenConnected(() => trackProfile(updated));
 }
 
 // ---------- 管理者画面 ----------
@@ -281,5 +325,6 @@ export function fillSampleHistory(id: string, at: Date = currentTime()): void {
 export function resetAll(at: Date = currentTime()): void {
   removeKey(OLD_USERS_KEY);
   removeKey(OLD_SESSION_KEY);
+  clearSyncData();
   commit({ version: 2, users: buildSampleUsers(at), sessionUserId: null, adminSessionId: null, sampleDay: dayKey(at) });
 }

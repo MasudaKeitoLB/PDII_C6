@@ -35,7 +35,7 @@ export function LoginBirthdayScreen() {
       overlay={overlay}
       footer={
         <>
-          {failed && <LoginFailedMessage withLetter={false} />}
+          {failed && <LoginFailedMessage withLetter={false} failure={failed} />}
           <Button withArrow onClick={next} disabled={busy}>
             {step.isLast ? 'アプリに入る' : 'つぎへ'}
           </Button>
