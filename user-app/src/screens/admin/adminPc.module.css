@@ -753,3 +753,24 @@
 .left {
   color: var(--color-sumi-soft);
 }
+
+.statusBox {
+  margin-top: 24px;
+  padding: 22px 24px;
+  border-radius: var(--radius-card);
+  background: var(--color-sand);
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--color-sumi);
+}
+
+.retryButton {
+  margin-top: 14px;
+  padding: 8px 18px;
+  border: 1.5px solid var(--color-sumi);
+  border-radius: 10px;
+  background: var(--color-white);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--color-sumi);
+}

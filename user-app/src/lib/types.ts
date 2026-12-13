@@ -110,6 +110,8 @@ export interface AppUser extends Profile {
   facilityId: string;
   /** 担当のケアマネージャー（管理者側のアカウントID） */
   careManagerId: string | null;
+  /** サーバーから取得した 担当ケアマネージャーの名前（表示用） */
+  careManagerName?: string | null;
   shares: Record<ShareTarget, ShareState>;
   textSize: TextSize;
   /** 日ごとの歩数（日付 YYYY-MM-DD → 歩数） */
@@ -134,7 +136,8 @@ export type AdminRole = 'staff' | 'careManager';
 export interface AdminAccount {
   /** ログインに使うアカウントID */
   id: string;
-  password: string;
+  /** デモ用の仮パスワード（サーバー認証では ブラウザに持たない） */
+  password?: string;
   name: string;
   role: AdminRole;
   /** 画面に出す 所属 */

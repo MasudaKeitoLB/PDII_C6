@@ -2,7 +2,6 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import meIcon from '../../assets/icon/tab-me.svg';
 import { useAppState } from '../../flow/AppState';
 import { ROLE_LABEL } from '../../lib/admin';
-import { setAdminSession } from '../../lib/store';
 import type { AdminAccount } from '../../lib/types';
 import s from './adminPc.module.css';
 
@@ -17,7 +16,7 @@ interface PcLayoutProps {
 
 /** 管理者画面 PC版のわく：左のメニュー（248幅）と 右の内容（AP-02・AP-03） */
 export function PcLayout({ title, account, topBar, overlay, children }: PcLayoutProps) {
-  const { route, navigate, setAdminUserId } = useAppState();
+  const { route, navigate, logoutAdmin } = useAppState();
   const mainRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -26,8 +25,7 @@ export function PcLayout({ title, account, topBar, overlay, children }: PcLayout
   }, []);
 
   const logout = () => {
-    setAdminSession(null);
-    setAdminUserId(null);
+    logoutAdmin();
     navigate('admin-pc-login');
   };
   const roleLabel = ROLE_LABEL[account.role];

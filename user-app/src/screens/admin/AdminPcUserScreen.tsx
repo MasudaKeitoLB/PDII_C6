@@ -18,7 +18,7 @@ import s from './adminPc.module.css';
  */
 export function AdminPcUserScreen() {
   const { navigate } = useAppState();
-  const { account, user, summary } = useAdminSelectedUser();
+  const { account, user, summary, loading, error, refresh } = useAdminSelectedUser();
   const [period, setPeriod] = useRemembered('hoho.admin.pcPeriod', 'week', isPeriod);
   const [editingGoal, setEditingGoal] = useState(false);
   const toList = () => navigate('admin-pc-list');
@@ -39,6 +39,29 @@ export function AdminPcUserScreen() {
     </nav>
   );
 
+  if (loading && !user) {
+    return (
+      <PcLayout title="測定結果（PC）" account={account}>
+        {breadcrumb('測定結果')}
+        <p className={s.statusBox}>利用者の記録を 読み込んでいます…</p>
+      </PcLayout>
+    );
+  }
+
+  if (error && !user) {
+    return (
+      <PcLayout title="測定結果（PC）" account={account}>
+        {breadcrumb('測定結果')}
+        <div className={s.statusBox} role="alert">
+          <p>{error}</p>
+          <button type="button" className={s.retryButton} onClick={refresh}>
+            もう一度ためす
+          </button>
+        </div>
+      </PcLayout>
+    );
+  }
+
   if (!user || !summary) {
     return (
       <PcLayout title="測定結果（PC）" account={account}>
@@ -50,14 +73,14 @@ export function AdminPcUserScreen() {
 
   const today = now();
   const days = dayRecords(user, today, period === 'week' ? 7 : 30);
-  const cm = careManagerName(user.careManagerId);
+  const cm = careManagerName(user.careManagerId, user.careManagerName);
   const lastIndex = days.length - 1;
 
   return (
     <PcLayout
       title="測定結果（PC）"
       account={account}
-      overlay={editingGoal && <GoalDialog user={user} onClose={() => setEditingGoal(false)} />}
+      overlay={editingGoal && <GoalDialog user={user} onSaved={refresh} onClose={() => setEditingGoal(false)} />}
     >
       {breadcrumb(`${user.name} さん`)}
       <div className={s.userHead}>

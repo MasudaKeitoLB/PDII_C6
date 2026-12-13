@@ -22,10 +22,31 @@ import s from './adminPhone.module.css';
  */
 export function AdminUserScreen() {
   const { navigate } = useAppState();
-  const { user, summary } = useAdminSelectedUser();
+  const { user, summary, loading, error, refresh } = useAdminSelectedUser();
   const [period, setPeriod] = useRemembered('hoho.admin.phonePeriod', 'week', isPeriod);
   const [editingGoal, setEditingGoal] = useState(false);
   const back = () => navigate('admin-list');
+
+  if (loading && !user) {
+    return (
+      <Screen title="測定結果（スマホ）" onBack={back} backLabel="一覧">
+        <p className={s.statusBox}>利用者の記録を 読み込んでいます…</p>
+      </Screen>
+    );
+  }
+
+  if (error && !user) {
+    return (
+      <Screen title="測定結果（スマホ）" onBack={back} backLabel="一覧">
+        <div className={s.statusBox} role="alert">
+          <p>{error}</p>
+          <button type="button" className={s.retryButton} onClick={refresh}>
+            もう一度ためす
+          </button>
+        </div>
+      </Screen>
+    );
+  }
 
   if (!user || !summary) {
     return (
@@ -57,7 +78,7 @@ export function AdminUserScreen() {
           </header>
         </>
       }
-      overlay={editingGoal && <GoalDialog user={user} onClose={() => setEditingGoal(false)} />}
+      overlay={editingGoal && <GoalDialog user={user} onSaved={refresh} onClose={() => setEditingGoal(false)} />}
     >
       <section className={s.todayCard} aria-label="本日の歩数">
         <p className={s.cardLabel}>本日の歩数</p>

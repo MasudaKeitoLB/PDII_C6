@@ -3,20 +3,29 @@ import { Button } from '../../components/Button';
 import { Heading, Lead, Screen } from '../../components/Screen';
 import { TextField } from '../../components/TextField';
 import { useAppState, useStep } from '../../flow/AppState';
+import { useWideLayout } from '../../flow/useWideLayout';
+import { isAdminEntryCode } from '../../lib/admin';
 import s from '../screens.module.css';
 
 /**
  * L-01 ログイン① お名前（M-02, N-13）
  * 「おかえりなさい」で 前と同じ手順だと分かるように。入力の形は 登録と同じ。
+ * 入口コード（1507）が 入力されたときは 管理者ログインへ 進む。
  */
 export function LoginNameScreen() {
-  const { navigate, loginDraft, updateLogin, loginOrder } = useAppState();
+  const { navigate, loginDraft, updateLogin, resetLogin, loginOrder } = useAppState();
+  const wide = useWideLayout();
   const step = useStep('login-name', loginOrder, 'start', 'login-birthday');
   const [error, setError] = useState<string | null>(null);
 
   const next = () => {
     if (loginDraft.name.trim() === '') {
       setError('お名前を 入れてください');
+      return;
+    }
+    if (isAdminEntryCode(loginDraft.name)) {
+      resetLogin();
+      navigate(wide ? 'admin-pc-login' : 'admin-login');
       return;
     }
     navigate(step.next);

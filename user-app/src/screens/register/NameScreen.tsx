@@ -3,6 +3,7 @@ import { Button } from '../../components/Button';
 import { Heading, Lead, Note, Screen } from '../../components/Screen';
 import { TextField } from '../../components/TextField';
 import { useAppState, useStep } from '../../flow/AppState';
+import { isAdminEntryCode } from '../../lib/admin';
 import s from '../screens.module.css';
 
 /** U-01 登録① お名前 */
@@ -14,6 +15,10 @@ export function NameScreen() {
   const next = () => {
     if (registration.name.trim() === '') {
       setError('お名前を 入れてください');
+      return;
+    }
+    if (isAdminEntryCode(registration.name)) {
+      setError('このお名前は つかえません');
       return;
     }
     navigate(step.next);
