@@ -15,8 +15,10 @@ import {
   isUuid,
   markRegistered,
   onQueued,
+  hasPendingGoal,
   setAccountState,
   trackGame,
+  trackGoal,
   trackProfile,
   trackRegister,
   trackShare,
@@ -249,4 +251,48 @@ test('clearSyncData：すべて消し、端末の ID も つくりなおす', ()
   assert.equal(getSyncData().outbox.length, 0);
   assert.notEqual(getSyncData().deviceId, before);
   assert.ok(isUuid(getSyncData().deviceId));
+});
+
+// ---------- 目標歩数（管理者も 変えるので プロフィールとは 別に 送る） ----------
+
+test('trackGoal：目標は プロフィールとは 別の 1件。あとから プロフィールを 変えても 目標の変更は 消えない', () => {
+  const user = makeUser();
+  trackRegister(user);
+  markRegistered(user.id);
+  ackSent(takeBatch(getSyncData().outbox, user.id));
+  trackGoal(user.id, 6000, '2026-12-18T01:00:00.000Z');
+  trackProfile({ ...user, dailyGoalSteps: 6000, textSize: 'large' });
+  const items = takeBatch(getSyncData().outbox, user.id);
+  assert.equal(items.length, 2);
+  const goal = items.find((i) => i.body.type === 'goal')?.body;
+  assert.deepEqual(goal, { type: 'goal', dailyGoalSteps: 6000, changedAt: '2026-12-18T01:00:00.000Z' });
+  const profile = items.find((i) => i.body.type === 'profile')?.body;
+  assert.ok(profile && profile.type === 'profile');
+  assert.equal(profile.profile.textSize, 'large');
+  assert.ok(!('dailyGoalSteps' in profile.profile));
+});
+
+test('hasPendingGoal：目標の変更を 送りきるまでは true（その間は サーバーの目標を 取りこまない）', () => {
+  const user = makeUser();
+  trackRegister(user);
+  markRegistered(user.id);
+  ackSent(takeBatch(getSyncData().outbox, user.id));
+  assert.equal(hasPendingGoal(user.id), false);
+  trackGoal(user.id, 6000, '2026-12-18T01:00:00.000Z');
+  assert.equal(hasPendingGoal(user.id), true);
+  ackSent(takeBatch(getSyncData().outbox, user.id));
+  assert.equal(hasPendingGoal(user.id), false);
+  // プロフィールだけの変更は 目標の変更では ない
+  trackProfile({ ...user, nickname: 'はなちゃん' });
+  assert.equal(hasPendingGoal(user.id), false);
+});
+
+test('trackGoal：サーバーに 送らない人（拒まれた・知らない人）は 積まない', () => {
+  const user = makeUser();
+  trackRegister(user);
+  setAccountState(user.id, 'rejected');
+  const before = getSyncData().outbox.length;
+  trackGoal(user.id, 6000, '2026-12-18T01:00:00.000Z');
+  trackGoal(newUuid(), 6000, '2026-12-18T01:00:00.000Z');
+  assert.equal(getSyncData().outbox.length, before);
 });

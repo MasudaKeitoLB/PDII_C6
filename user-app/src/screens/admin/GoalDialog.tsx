@@ -11,7 +11,8 @@ import s from './adminPhone.module.css';
 
 /**
  * 1日の目標歩数を 管理者画面から変える（AM-03・AP-03「変更する」・M-19）。
- * 利用者アプリと同じ部品（U-07）を使い、本人のアプリにも すぐ反映される。
+ * 利用者アプリと同じ部品（U-07）を使う。サーバーのモードでは、本人のアプリが 開いていれば 1分ほどで、
+ * 閉じていれば 次に開いたときに 取りこむ（lib/sync.ts の pullGoal）。ブラウザの中だけのモードでは すぐ反映される。
  * だれが決めるかは まだ決まっていない（16章）ので、本人と相談して決める前提の文をそえる。
  */
 export function GoalDialog({ user, onSaved, onClose }: { user: AppUser; onSaved?: () => void; onClose: () => void }) {
@@ -66,7 +67,11 @@ export function GoalDialog({ user, onSaved, onClose }: { user: AppUser; onSaved?
           <br />
           1日の目標歩数を変える
         </h2>
-        <p className={s.goalDialogLead}>本人と相談して 決めてください。本人のアプリにも すぐ反映されます</p>
+        <p className={s.goalDialogLead}>
+          {serverConfig.status === 'on'
+            ? '本人と相談して 決めてください。本人のアプリには 1分ほどで 反映されます（閉じているときは 次に開いたとき）'
+            : '本人と相談して 決めてください。本人のアプリにも すぐ反映されます'}
+        </p>
         <GoalPicker value={goal} onChange={setGoalDraft} withGuide={false} />
         {error && (
           <div className={s.goalDialogError}>

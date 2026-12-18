@@ -72,6 +72,10 @@ console.log(`接続先：${new URL(url).host}（キーは 表示しません）`
   check(r.status === 200 && r.body?.status === 'invalid_token', '送る関数が ある（知らない合言葉は 受けつけない）', `${r.status} ${short(r.body)}`);
 }
 {
+  const r = await rpc('hoho_pull_goal', { p_token: token() });
+  check(r.status === 200 && r.body?.status === 'invalid_token', '目標歩数を 取りに行く関数が ある（20261218100000。知らない合言葉は invalid_token）', `${r.status} ${short(r.body)}`);
+}
+{
   const r = await rpc('hoho_register_user', { p_user_id: randomUUID(), p_device_id: randomUUID(), p_token: 'short', p_profile: {}, p_shares: {}, p_game: null, p_registered_at: new Date().toISOString() });
   check(r.status === 200 && r.body?.status === 'invalid', '登録の関数が ある（こわれた値は invalid）', `${r.status} ${short(r.body)}`);
 }

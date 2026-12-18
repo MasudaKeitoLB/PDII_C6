@@ -114,11 +114,23 @@ function createFakeServer() {
           const cur = u.game;
           if (!cur || c.game.totalSteps > cur.totalSteps || (c.game.totalSteps === cur.totalSteps && c.game.lap > cur.lap)) u.game = { ...c.game };
         } else if (c.type === 'profile') Object.assign(u.profile, c.profile);
-        else if (c.type === 'share') u.shares.set(c.target, { agreed: c.agreed, changedAt: c.changedAt });
+        else if (c.type === 'goal') {
+          // 本物と同じ：目標の 変更日時より 新しいときだけ
+          if (!u.goalChangedAt || c.changedAt > u.goalChangedAt) {
+            u.profile.dailyGoalSteps = c.dailyGoalSteps;
+            u.goalChangedAt = c.changedAt;
+          }
+        } else if (c.type === 'share') u.shares.set(c.target, { agreed: c.agreed, changedAt: c.changedAt });
         else skipped += 1;
       }
       u.lastReceivedAt = nowIso();
       return { status: 'ok', received_at: u.lastReceivedAt, skipped };
+    },
+    hoho_pull_goal(a) {
+      const t = tokens.get(a.p_token);
+      if (!t) return { status: 'invalid_token' };
+      const u = users.get(t.userId);
+      return { status: 'ok', dailyGoalSteps: u.profile.dailyGoalSteps, goalChangedAt: u.goalChangedAt ?? null };
     },
   };
 

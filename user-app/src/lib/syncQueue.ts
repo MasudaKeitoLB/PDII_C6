@@ -181,6 +181,22 @@ export function trackProfile(user: AppUser, at: Date = new Date()): void {
   queue(user.id, { type: 'profile', profile: toWireProfilePatch(user), changedAt: at.toISOString() });
 }
 
+/** 目標歩数の変更（プロフィールとは 別の 1件。changedAt は 端末で 変えた日時） */
+export function trackGoal(userId: string, dailyGoalSteps: number, changedAt: string): void {
+  if (!tracked(userId)) return;
+  queue(userId, { type: 'goal', dailyGoalSteps, changedAt });
+}
+
+/**
+ * まだ送っていない 目標の変更が あるか（あるあいだは サーバーの目標を 取りこまない）。
+ * 前の版で 積んだ「目標入りの プロフィール」も 目標の変更として あつかう
+ */
+export function hasPendingGoal(userId: string): boolean {
+  return data.outbox.some(
+    (x) => x.userId === userId && (x.body.type === 'goal' || (x.body.type === 'profile' && 'dailyGoalSteps' in (x.body.profile as object))),
+  );
+}
+
 export function trackShare(userId: string, target: ShareTarget, agreed: boolean, changedAt: string): void {
   if (!tracked(userId)) return;
   queue(userId, { type: 'share', target, agreed, changedAt });

@@ -1,6 +1,8 @@
 // サーバーへ 送る・サーバーから ログインで 取りこむ（設計の3章）。
 //
 // 送るのは 次のときだけ：開いたとき／ネットが もどったとき／画面が もどったとき／60秒ごと／変更が積まれて 10秒後（登録は すぐ）。
+// 開いたとき／ネットが もどったとき／画面が もどったとき／60秒ごと には、送ったあとで サーバーの 目標歩数も 取りに行く
+// （管理者が 変えた目標を 取りこむ。M-19）。歩いている間の「変更が積まれて 10秒後」では 取りに行かない。
 // 失敗したら 2秒から 2倍ずつ（最大5分）待って やりなおす。送りきれていない分は ブラウザに 残っているので、閉じても なくならない。
 // 同時に 1つしか 走らせない。サーバーの関数は 何度 送っても 同じ結果になるように 作ってある。
 
@@ -8,9 +10,21 @@ import { callRpc } from './server.ts';
 import { serverConfig } from './serverConfig.ts';
 import { newToken } from './ids.ts';
 import { nextBase, nextDelay, takeBatch } from './outbox.ts';
-import { adoptServerUser, findUser, markReceived } from './store';
-import { adoptAccount, ackSent, getAccount, getSyncData, isUuid, markRegistered, onQueued, setAccountState, trackGame, trackRegister } from './syncQueue.ts';
-import { birthdayText, mineOf, parsePulled, type RegisterPayload } from './syncMerge.ts';
+import { adoptServerGoal, adoptServerUser, findUser, markReceived } from './store';
+import {
+  adoptAccount,
+  ackSent,
+  getAccount,
+  getSyncData,
+  hasPendingGoal,
+  isUuid,
+  markRegistered,
+  onQueued,
+  setAccountState,
+  trackGame,
+  trackRegister,
+} from './syncQueue.ts';
+import { birthdayText, mineOf, parsePulled, parseServerGoal, shouldAdoptServerGoal, type RegisterPayload } from './syncMerge.ts';
 import type { AppUser, LoginCredentials } from './types.ts';
 
 const QUEUE_DELAY_MS = 10_000;
@@ -34,6 +48,12 @@ let dueAt = Infinity;
 let backoff: number | null = null;
 /** 失敗したあと この時刻までは 送らない（60秒ごと・画面が もどったとき などでは 早めない） */
 let blockedUntil = 0;
+/** 次に 送るときに、サーバーの 目標歩数も 取りに行くか（開いたときは 取りに行く） */
+let pullRequested = true;
+
+function requestPull(): void {
+  pullRequested = true;
+}
 
 /**
  * 次に送る時刻を決める（もっと早い予定が すでに あるときは そのまま）。
@@ -116,6 +136,25 @@ async function flushAccount(userId: string): Promise<boolean> {
   return true;
 }
 
+/**
+ * サーバーの 目標歩数を 取りに行き、管理者が あとで 変えていれば この端末に 取りこむ（M-19）。
+ * 送りきれていない 目標の変更が あるときは 取りに行かない（送ったあとで サーバーが あとのほうを 決める）。
+ * 失敗しても 送る処理には 響かせない（関数が まだ サーバーに 入っていない ときも ふつうに 動く）
+ */
+async function pullGoal(userId: string): Promise<void> {
+  const account = getAccount(userId);
+  if (!account || account.state !== 'active' || !account.registered || hasPendingGoal(userId)) return;
+  const res = await callRpc<RpcStatus & { dailyGoalSteps?: unknown; goalChangedAt?: unknown }>('hoho_pull_goal', { p_token: account.token });
+  if (!res.ok || res.data.status !== 'ok') return;
+  const server = parseServerGoal(res.data);
+  const user = findUser(userId);
+  // 待っている間に 本人が 目標を 変えたら 取りこまない
+  if (!server || !user || hasPendingGoal(userId)) return;
+  if (server.goalChangedAt !== null && shouldAdoptServerGoal(user, server, false)) {
+    adoptServerGoal(userId, server.dailyGoalSteps, server.goalChangedAt);
+  }
+}
+
 export async function flush(): Promise<void> {
   if (serverConfig.status !== 'on') return;
   if (running) {
@@ -124,9 +163,12 @@ export async function flush(): Promise<void> {
   }
   running = true;
   let failed = false;
+  const pull = pullRequested;
+  pullRequested = false;
   try {
     for (const userId of Object.keys(getSyncData().accounts)) {
       if (!(await flushAccount(userId))) failed = true;
+      else if (pull) await pullGoal(userId).catch(() => undefined);
     }
   } catch (e) {
     // 思わぬ失敗（保存できない など）でも 止めずに あとで やりなおす
@@ -136,6 +178,8 @@ export async function flush(): Promise<void> {
     running = false;
   }
   if (failed) {
+    // 送れなかった人の 目標は 次に 送れたときに 取りに行く
+    if (pull) pullRequested = true;
     const delay = nextDelay(backoff);
     backoff = nextBase(backoff);
     blockedUntil = Date.now() + delay;
@@ -184,11 +228,19 @@ export function startSync(): void {
   if (started || serverConfig.status !== 'on') return;
   started = true;
   onQueued((urgent) => schedule(urgent ? 0 : QUEUE_DELAY_MS));
-  window.addEventListener('online', () => schedule(0, true));
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') schedule(0);
+  window.addEventListener('online', () => {
+    requestPull();
+    schedule(0, true);
   });
-  window.setInterval(() => schedule(0), POLL_MS);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') return;
+    requestPull();
+    schedule(0);
+  });
+  window.setInterval(() => {
+    requestPull();
+    schedule(0);
+  }, POLL_MS);
   schedule(0);
 }
 

@@ -118,6 +118,11 @@ export interface AppUser extends Profile {
   days: Record<string, number>;
   /** 最後に記録を受け取った日時（N-19） */
   lastSyncAt: string | null;
+  /**
+   * 1日の目標歩数を 最後に 変えた日時（本人が この端末で 変えた／サーバーから 取りこんだ）。
+   * 管理者も 目標を 変えるので、サーバーの 目標の 変更日時と くらべて あとのほうを残す。前の版の 記録には ない
+   */
+  goalChangedAt?: string | null;
   game: GameState;
   registeredAt: string;
   /** デモ用のサンプルの利用者 */

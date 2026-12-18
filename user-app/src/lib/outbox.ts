@@ -12,6 +12,8 @@ export type ChangeBody =
   | { type: 'day'; date: string; steps: number; at: string }
   | { type: 'game'; game: WireGame; at: string }
   | { type: 'profile'; profile: WireProfilePatch; changedAt: string }
+  // 目標歩数だけは 別に送る（管理者も 変えるので、ほかの項目の 変更で 上書きしないように。サーバーは 目標の 変更日時で くらべる）
+  | { type: 'goal'; dailyGoalSteps: number; changedAt: string }
   | { type: 'share'; target: ShareTarget; agreed: boolean; changedAt: string };
 
 export interface OutboxItem {
@@ -33,6 +35,8 @@ export function itemKey(userId: string, body: ChangeBody): string {
       return `game:${userId}`;
     case 'profile':
       return `profile:${userId}`;
+    case 'goal':
+      return `goal:${userId}`;
     case 'share':
       return `share:${userId}:${body.target}`;
   }

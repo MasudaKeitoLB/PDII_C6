@@ -175,10 +175,22 @@ function createFakeServer() {
           u.days.set(c.date, per);
         } else if (c.type === 'game') u.game = { ...c.game };
         else if (c.type === 'profile') Object.assign(u.profile, c.profile);
-        else if (c.type === 'share') u.shares.set(c.target, { agreed: c.agreed, changedAt: c.changedAt });
+        else if (c.type === 'goal') {
+          // 本物と同じ：目標の 変更日時より 新しいときだけ（20261218100000_hoho_goal_sync.sql）
+          if (!u.goalChangedAt || c.changedAt > u.goalChangedAt) {
+            u.profile.dailyGoalSteps = c.dailyGoalSteps;
+            u.goalChangedAt = c.changedAt;
+          }
+        } else if (c.type === 'share') u.shares.set(c.target, { agreed: c.agreed, changedAt: c.changedAt });
       }
       u.lastReceivedAt = nowIso();
       return { status: 'ok', received_at: u.lastReceivedAt, skipped: 0 };
+    },
+    hoho_pull_goal(a) {
+      const t = tokens.get(a.p_token);
+      if (!t) return { status: 'invalid_token' };
+      const u = users.get(t.userId);
+      return { status: 'ok', dailyGoalSteps: u.profile.dailyGoalSteps, goalChangedAt: u.goalChangedAt ?? null };
     },
     hoho_admin_login(a) {
       const id = String(a.p_id ?? '').normalize('NFKC').trim();
@@ -233,7 +245,8 @@ function createFakeServer() {
       if (!u || !canSee(admin, u)) return { status: 'forbidden' };
       if (typeof a.p_goal !== 'number' || a.p_goal < 100 || a.p_goal > 100000) return { status: 'invalid' };
       u.profile.dailyGoalSteps = a.p_goal;
-      return { status: 'ok', dailyGoalSteps: a.p_goal, updatedAt: nowIso() };
+      u.goalChangedAt = nowIso();
+      return { status: 'ok', dailyGoalSteps: a.p_goal, updatedAt: u.goalChangedAt };
     },
   };
 
@@ -432,6 +445,28 @@ await test('06 PC測定結果・目標変更：サーバーに保存され、再
   await pcAdmin.waitHash('admin-pc-user');
   await pcAdmin.page.getByRole('heading', { name: '山田 花子 さん' }).waitFor({ state: 'visible' });
   await pcAdmin.page.getByText('5,500').first().waitFor({ state: 'visible' });
+});
+
+await test('06b 管理者が変えた目標が 本人の端末に届き、本人が文字の大きさを変えても 元にもどらない（M-19）', async () => {
+  const localGoal = () =>
+    userDev.page.evaluate((id) => JSON.parse(localStorage.getItem('hoho.v2') ?? '{}').users?.find((u) => u.id === id)?.dailyGoalSteps ?? null, hanakoId);
+  // 画面が もどった・ネットが もどった ときは サーバーの目標を 取りに行く（ふだんは 1分ごと）
+  await userDev.page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await until(async () => (await localGoal()) === 5500, 15000, '本人の端末に 5,500歩が 届く');
+  const pushesBefore = server.calls('hoho_push_changes').length;
+  await userDev.go('me-text-size');
+  await userDev.page.getByRole('radio', { name: /^とても大きい/ }).click();
+  await userDev.btn('この大きさにする').click();
+  await userDev.waitHash('me');
+  await until(
+    () => server.calls('hoho_push_changes').slice(pushesBefore).find((c) => c.args.p_changes.some((x) => x.type === 'profile' && x.profile.textSize === 'xlarge')),
+    25000,
+    '文字の大きさの 変更が 届く',
+  );
+  const sent = server.calls('hoho_push_changes').slice(pushesBefore).flatMap((c) => c.args.p_changes).find((x) => x.type === 'profile');
+  assert(!('dailyGoalSteps' in sent.profile), 'プロフィールの変更に 目標が 入っている');
+  assert(server.users.get(hanakoId)?.profile.dailyGoalSteps === 5500, 'サーバーの目標が 元にもどった');
+  assert((await localGoal()) === 5500, '本人の端末の目標が 元にもどった');
 });
 
 const phoneAdmin = await newDevice({ width: 390, height: 844 });
