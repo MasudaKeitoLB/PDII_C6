@@ -4,6 +4,7 @@
 // 合わせ方の決まり
 // - ゲーム：（累計の歩数, 何巡り目）が 大きいほうを残す。会った敵は 敵ごとに 大きいほう。画面用の pending は 送らない
 // - 日ごとの歩数：端末の値と サーバーの合計の 大きいほう（2台で歩いても 減らない）
+// - 目標歩数：本人も 管理者も 変えるので、目標だけの 変更日時で あとのほうを残す（プロフィールの ほかの項目とは 別）
 
 import { fnv1a } from './random.ts';
 import { normalizeGame } from './game.ts';
@@ -22,12 +23,12 @@ export interface WireGame {
   seen: Partial<Record<EnemyId, number>>;
 }
 
+/** プロフィールの変更（目標歩数は ふくめない。目標は 目標だけで 送る：outbox の type: 'goal'） */
 export interface WireProfilePatch {
   name: string;
   nickname: string;
   heightCm: number;
   weightKg: number;
-  dailyGoalSteps: number;
   textSize: TextSize;
 }
 
@@ -76,9 +77,45 @@ export function toWireProfilePatch(user: AppUser): WireProfilePatch {
     nickname: user.nickname,
     heightCm: user.heightCm,
     weightKg: user.weightKg,
-    dailyGoalSteps: user.dailyGoalSteps,
     textSize: user.textSize,
   };
+}
+
+// ---------- 目標歩数（本人と 管理者の どちらが あとで 変えたか） ----------
+
+export interface ServerGoal {
+  dailyGoalSteps: number;
+  /** サーバーで 目標が 最後に 変わった日時。だれも 変えていなければ null */
+  goalChangedAt: string | null;
+}
+
+/** hoho_pull_goal の 返事を 読む。形が ちがえば null（取りこまない） */
+export function parseServerGoal(raw: unknown): ServerGoal | null {
+  if (!isObject(raw)) return null;
+  const steps = raw.dailyGoalSteps;
+  if (typeof steps !== 'number' || !Number.isInteger(steps) || steps < 100 || steps > 100_000) return null;
+  const at = raw.goalChangedAt;
+  if (at !== null && (typeof at !== 'string' || Number.isNaN(Date.parse(at)))) return null;
+  return { dailyGoalSteps: steps, goalChangedAt: at };
+}
+
+/**
+ * サーバーの目標を 端末に 取りこむか。
+ * - 端末に まだ送っていない 目標の変更が あれば 取りこまない（送ったあとで サーバーが あとのほうを 決める）
+ * - サーバーで だれも 変えていない（null）・値が 同じ なら 取りこまない
+ * - 端末で 変えた日時が わからない（前の版の 記録）なら、サーバーのほうを 正とする
+ * - それ以外は サーバーで 変わったのが あとのときだけ
+ */
+export function shouldAdoptServerGoal(
+  local: Pick<AppUser, 'dailyGoalSteps' | 'goalChangedAt'>,
+  server: ServerGoal,
+  pendingLocalGoal: boolean,
+): boolean {
+  if (pendingLocalGoal || server.goalChangedAt === null || server.dailyGoalSteps === local.dailyGoalSteps) return false;
+  const serverAt = Date.parse(server.goalChangedAt);
+  const localAt = typeof local.goalChangedAt === 'string' ? Date.parse(local.goalChangedAt) : Number.NaN;
+  if (Number.isNaN(localAt)) return true;
+  return serverAt > localAt;
 }
 
 export function toRegisterPayload(user: AppUser): RegisterPayload {

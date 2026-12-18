@@ -11,7 +11,7 @@ import { buildSampleUsers, gameSeed, SAMPLE_CARE_MANAGER_ID, SAMPLE_FACILITY_ID,
 import { serverConfig } from './serverConfig';
 import { readJson, removeKey, writeJson } from './storage';
 import { userFromPulled, type PulledUser } from './syncMerge';
-import { clearSyncData, isTracked, trackGame, trackProfile, trackRegister, trackShare, trackSteps } from './syncQueue';
+import { clearSyncData, isTracked, trackGame, trackGoal, trackProfile, trackRegister, trackShare, trackSteps } from './syncQueue';
 import type { AppUser, LoginCredentials, Profile, ShareTarget, TextSize } from './types';
 
 const STORE_KEY = 'hoho.v2';
@@ -170,6 +170,8 @@ function newAppUser(profile: Profile, agreed: boolean, at: Date, id?: string): A
     textSize: 'normal',
     days: {},
     lastSyncAt: iso,
+    // 登録で 決めた目標の 日時（管理者が あとで 変えたら、サーバーから 取りこむ）
+    goalChangedAt: iso,
     // 出会う敵を決める種は 人ごとに ちがう（id から作る）
     game: newGame(fnv1a(userId)),
     registeredAt: iso,
@@ -297,10 +299,19 @@ export function setShare(id: string, target: ShareTarget, agreed: boolean, at: D
   if (updated) whenConnected(() => trackShare(id, target, agreed, changedAt));
 }
 
-/** 1日の目標歩数（M-19）。本人も 管理者側も 変えられる */
-export function setGoal(id: string, steps: number): void {
-  const updated = updateUser(id, (u) => ({ ...u, dailyGoalSteps: steps }));
-  if (updated) whenConnected(() => trackProfile(updated));
+/**
+ * 1日の目標歩数（M-19）。本人も 管理者側も 変えられる。
+ * 目標は プロフィールとは 別に 送る（管理者が サーバーで 変えた目標を、本人の ほかの変更で 上書きしないように）
+ */
+export function setGoal(id: string, steps: number, at: Date = currentTime()): void {
+  const changedAt = at.toISOString();
+  const updated = updateUser(id, (u) => ({ ...u, dailyGoalSteps: steps, goalChangedAt: changedAt }));
+  if (updated) whenConnected(() => trackGoal(id, steps, changedAt));
+}
+
+/** サーバーで 変わった目標（管理者が 変えた など）を この端末に 取りこむ。サーバーには 送りかえさない */
+export function adoptServerGoal(id: string, steps: number, changedAt: string): void {
+  updateUser(id, (u) => ({ ...u, dailyGoalSteps: steps, goalChangedAt: changedAt }));
 }
 
 export function updateProfile(id: string, patch: Partial<Pick<AppUser, 'name' | 'nickname' | 'heightCm' | 'weightKg'>>): void {

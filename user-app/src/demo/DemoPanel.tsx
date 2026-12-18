@@ -6,6 +6,7 @@ import { ADMIN_ACCOUNTS, canSeeUser, findAdmin, ROLE_LABEL } from '../lib/admin'
 import { dayKey, now } from '../lib/dates';
 import { formatSteps } from '../lib/health';
 import { placeName } from '../lib/game';
+import { serverConfig } from '../lib/serverConfig';
 import { fillSampleHistory, findUser, finishAdventure, getStore, loginAs, recordSteps, resetAll, setAdminSession } from '../lib/store';
 import styles from './DemoPanel.module.css';
 
@@ -107,6 +108,7 @@ export function DemoPanel() {
   const prepare = (id: RouteId) => {
     const group = routeInfo(id).group;
     if (group === 'app' && !getStore().sessionUserId) loginAs(SAMPLE_USER_ID);
+    if (serverConfig.status === 'on') return;
     if ((group === 'admin' || group === 'admin-pc') && !ADMIN_LOGIN_ROUTES.includes(id)) {
       let account = findAdmin(getStore().adminSessionId);
       if (!account) {
@@ -122,6 +124,10 @@ export function DemoPanel() {
   };
 
   const enterAdmin = (accountId: string, pc: boolean) => {
+    if (serverConfig.status === 'on') {
+      navigate(pc ? 'admin-pc-login' : 'admin-login');
+      return;
+    }
     setAdminSession(accountId);
     setAdminUserId(null);
     navigate(pc ? 'admin-pc-list' : 'admin-list');
@@ -229,30 +235,32 @@ export function DemoPanel() {
         </p>
       </section>
 
-      <section className={styles.section}>
-        <h3 className={styles.sectionTitle}>管理者のアカウント（運営者が発行・デモ用）</h3>
-        <ul className={styles.accounts}>
-          {ADMIN_ACCOUNTS.map((a) => (
-            <li key={a.id} className={styles.account}>
-              <p>
-                <strong>{a.name}</strong>（{ROLE_LABEL[a.role]}）
-              </p>
-              <p className={styles.credential}>
-                ID <code>{a.id}</code> ／ パスワード <code>{a.password}</code>
-              </p>
-              <div className={styles.accountButtons}>
-                <button type="button" className={styles.small} onClick={() => enterAdmin(a.id, false)}>
-                  スマホ版で入る
-                </button>
-                <button type="button" className={styles.small} onClick={() => enterAdmin(a.id, true)}>
-                  PC版で入る
-                </button>
-              </div>
-            </li>
-          ))}
-        </ul>
-        <p className={styles.note}>ケアマネージャーには 担当の6人、施設スタッフには 施設の12人が 出ます（共有に同意した人だけ）。</p>
-      </section>
+      {serverConfig.status !== 'on' && (
+        <section className={styles.section}>
+          <h3 className={styles.sectionTitle}>管理者のアカウント（運営者が発行・デモ用）</h3>
+          <ul className={styles.accounts}>
+            {ADMIN_ACCOUNTS.map((a) => (
+              <li key={a.id} className={styles.account}>
+                <p>
+                  <strong>{a.name}</strong>（{ROLE_LABEL[a.role]}）
+                </p>
+                <p className={styles.credential}>
+                  ID <code>{a.id}</code> ／ パスワード <code>{a.password}</code>
+                </p>
+                <div className={styles.accountButtons}>
+                  <button type="button" className={styles.small} onClick={() => enterAdmin(a.id, false)}>
+                    スマホ版で入る
+                  </button>
+                  <button type="button" className={styles.small} onClick={() => enterAdmin(a.id, true)}>
+                    PC版で入る
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+          <p className={styles.note}>ケアマネージャーには 担当の6人、施設スタッフには 施設の12人が 出ます（共有に同意した人だけ）。</p>
+        </section>
+      )}
 
       {GROUPS.map((group) => (
         <section key={group.title} className={styles.section}>

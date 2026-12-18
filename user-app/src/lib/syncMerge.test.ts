@@ -3,7 +3,20 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { newGame } from './game.ts';
-import { birthdayText, compareGame, mergeDays, mergeGame, mineOf, parsePulled, toRegisterPayload, toWireGame, userFromPulled } from './syncMerge.ts';
+import {
+  birthdayText,
+  compareGame,
+  mergeDays,
+  mergeGame,
+  mineOf,
+  parsePulled,
+  parseServerGoal,
+  shouldAdoptServerGoal,
+  toRegisterPayload,
+  toWireGame,
+  toWireProfilePatch,
+  userFromPulled,
+} from './syncMerge.ts';
 import type { AppUser, GameState } from './types.ts';
 
 const ID = 'a0000000-0000-4000-8000-000000000001';
@@ -206,4 +219,43 @@ test('userFromPulled：この端末に 同じ人が いれば 歩数とゲーム
   assert.equal(u.days['2026-12-04'], 900);
   assert.equal(u.game.totalSteps, 5000);
   assert.equal(u.lastSyncAt, '2026-12-04T01:00:00+00:00');
+});
+
+// ---------- 目標歩数（管理者が 変えた目標を 本人の 端末に 届ける。M-19） ----------
+
+test('toWireProfilePatch：目標歩数は プロフィールの変更に 入れない（目標は 目標だけで 送る）', () => {
+  const patch = toWireProfilePatch(makeUser({ dailyGoalSteps: 7000, textSize: 'large' }));
+  assert.deepEqual(patch, { name: '山田 花子', nickname: 'はなこ', heightCm: 152, weightKg: 50, textSize: 'large' });
+  assert.ok(!('dailyGoalSteps' in patch));
+});
+
+test('parseServerGoal：hoho_pull_goal の 返事を 読む。形が ちがえば null', () => {
+  assert.deepEqual(parseServerGoal({ status: 'ok', dailyGoalSteps: 5500, goalChangedAt: '2026-12-18T01:02:03.456789+00:00' }), {
+    dailyGoalSteps: 5500,
+    goalChangedAt: '2026-12-18T01:02:03.456789+00:00',
+  });
+  assert.deepEqual(parseServerGoal({ status: 'ok', dailyGoalSteps: 5000, goalChangedAt: null }), { dailyGoalSteps: 5000, goalChangedAt: null });
+  assert.equal(parseServerGoal(null), null);
+  assert.equal(parseServerGoal({ dailyGoalSteps: '5500', goalChangedAt: null }), null);
+  assert.equal(parseServerGoal({ dailyGoalSteps: 5500.5, goalChangedAt: null }), null);
+  assert.equal(parseServerGoal({ dailyGoalSteps: 50, goalChangedAt: null }), null);
+  assert.equal(parseServerGoal({ dailyGoalSteps: 5500, goalChangedAt: 'きのう' }), null);
+  assert.equal(parseServerGoal({ dailyGoalSteps: 5500 }), null);
+});
+
+test('shouldAdoptServerGoal：サーバーで あとから 変わった目標だけを 取りこむ', () => {
+  const local = { dailyGoalSteps: 5000, goalChangedAt: '2026-12-18T01:00:00.000Z' };
+  // 管理者が あとで 変えた → 取りこむ
+  assert.equal(shouldAdoptServerGoal(local, { dailyGoalSteps: 5500, goalChangedAt: '2026-12-18T02:00:00+00:00' }, false), true);
+  // 本人が あとで 変えた（サーバーのほうが 古い） → 取りこまない
+  assert.equal(shouldAdoptServerGoal(local, { dailyGoalSteps: 5500, goalChangedAt: '2026-12-18T00:30:00+00:00' }, false), false);
+  // 値が 同じ → 取りこまない
+  assert.equal(shouldAdoptServerGoal(local, { dailyGoalSteps: 5000, goalChangedAt: '2026-12-18T02:00:00+00:00' }, false), false);
+  // サーバーで だれも 変えていない → 取りこまない
+  assert.equal(shouldAdoptServerGoal(local, { dailyGoalSteps: 5500, goalChangedAt: null }, false), false);
+  // まだ送っていない 目標の変更が ある → 取りこまない
+  assert.equal(shouldAdoptServerGoal(local, { dailyGoalSteps: 5500, goalChangedAt: '2026-12-18T02:00:00+00:00' }, true), false);
+  // 前の版の 記録（端末で 変えた日時が ない） → サーバーを 正とする
+  assert.equal(shouldAdoptServerGoal({ dailyGoalSteps: 5000 }, { dailyGoalSteps: 5500, goalChangedAt: '2026-12-18T02:00:00+00:00' }, false), true);
+  assert.equal(shouldAdoptServerGoal({ dailyGoalSteps: 5000, goalChangedAt: 'こわれた値' }, { dailyGoalSteps: 5500, goalChangedAt: '2026-12-18T02:00:00+00:00' }, false), true);
 });

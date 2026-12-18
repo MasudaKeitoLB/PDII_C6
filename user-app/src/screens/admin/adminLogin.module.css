@@ -109,6 +109,23 @@
   color: var(--color-sumi-soft);
 }
 
+.backToUser {
+  align-self: flex-start;
+  margin-top: 14px;
+  padding: 6px 2px;
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 700;
+  color: var(--color-green);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.backToUser:focus-visible {
+  outline: 3px solid var(--color-green);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
 /* ---------- AP-01（PC） ---------- */
 
 .pc {

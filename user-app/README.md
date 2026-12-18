@@ -31,15 +31,28 @@ npm run dev
 - 接続の値は `.env.example` を `.env.local` に写して入れます。`.env.local` は git に入りません。値はチャットやコードに貼らないでください。ブラウザに入れてよいのは publishable key だけです（secret key・service_role は 入れると 起動しません）。
 - 値が空のあいだは、今までどおり ブラウザの中だけで動きます。
 - 動作テスト（`dev:e2e`）とデモの1ファイル版（`build:demo`）は、`.env.e2e`・`.env.demo` で値を空にするので、接続の値は入りません。
-- サーバーの表と関数は `supabase/migrations/20261204120000_hoho_user_sync.sql`。Supabase の SQL Editor で そのまま実行します（何度 実行しても 同じ結果）。表は 公開キーから 読めず、ブラウザは `hoho_` で始まる 関数だけを 呼びます。
+- サーバーの表と関数は `supabase/migrations/20261204120000_hoho_user_sync.sql`（利用者同期）、`supabase/migrations/20261211160000_hoho_admin.sql`（管理者画面）、`supabase/migrations/20261218100000_hoho_goal_sync.sql`（管理者が変えた目標歩数を本人の端末に届ける）です。Supabase の SQL Editor で この順に実行します（何度 実行しても 同じ結果）。表は 公開キーから 読めず、ブラウザは `hoho_` で始まる 関数だけを 呼びます。
 - 送るもの：登録・その日の この端末の歩数・冒険の進み・プロフィール・記録を見せる相手。送れないときは ブラウザに 残し、つながったときに 送ります。別の端末では 名前・誕生日・文字で ログインすると 記録が もどります。
-- 管理者画面は まだ サーバーに つないでいません（ブラウザの中の デモのデータのまま）。
+- **管理者画面のサーバー連携**：利用者ログインのお名前欄に入口コード `1507` を入れて「つぎへ」を押すと、画面幅に合わせてスマホ版（`#admin-login`）または PC版（`#admin-pc-login`）の管理者ログインへ進みます。管理者は共有に同意した利用者の歩数・測定結果の確認と目標歩数の変更を行えます。
+- 運営者が管理者アカウントを発行するときは、Supabase の SQL Editor で `hoho.upsert_admin_account` を実行します（パスワードはデータベース内でハッシュ化されます）。
+
+```sql
+select hoho.upsert_admin_account(
+  'temari-tamura01',
+  'ここに設定するパスワード',
+  '田村 美咲',
+  'staff',
+  'てまりフィットネス 〇〇店',
+  'temari-01'
+);
+```
 
 | コマンド | 内容 |
 | --- | --- |
 | `node scripts/check-server.mjs` | `.env.local` の サーバーに SQL が 入ったかを 確かめる（データは 作らない。キーは 表示しない） |
 | `node scripts/check-server.mjs --write` | 「確認用 テスト」を 1人 作って 登録から ログインまで 通す（作った人は チームで 消す） |
 | `npm run e2e:sync` | にせの サーバーで 同期を 確かめる（`.env.e2e-sync`。本物の サーバーには つながない） |
+| `npm run e2e:admin` | にせの サーバーで 管理者画面（分岐・認証・一覧・測定結果・目標変更・共有停止）を 確かめる |
 
 ### 公開（GitHub Pages）
 

@@ -72,13 +72,33 @@ console.log(`接続先：${new URL(url).host}（キーは 表示しません）`
   check(r.status === 200 && r.body?.status === 'invalid_token', '送る関数が ある（知らない合言葉は 受けつけない）', `${r.status} ${short(r.body)}`);
 }
 {
+  const r = await rpc('hoho_pull_goal', { p_token: token() });
+  check(r.status === 200 && r.body?.status === 'invalid_token', '目標歩数を 取りに行く関数が ある（20261218100000。知らない合言葉は invalid_token）', `${r.status} ${short(r.body)}`);
+}
+{
   const r = await rpc('hoho_register_user', { p_user_id: randomUUID(), p_device_id: randomUUID(), p_token: 'short', p_profile: {}, p_shares: {}, p_game: null, p_registered_at: new Date().toISOString() });
   check(r.status === 200 && r.body?.status === 'invalid', '登録の関数が ある（こわれた値は invalid）', `${r.status} ${short(r.body)}`);
 }
-for (const table of ['app_users', 'daily_records', 'user_tokens']) {
+for (const table of ['app_users', 'daily_records', 'user_tokens', 'admin_accounts', 'admin_sessions']) {
   const res = await fetch(`${url}/rest/v1/${table}?select=*&limit=1`, { headers });
   const res2 = await fetch(`${url}/rest/v1/${table}?select=*&limit=1`, { headers: { ...headers, 'Accept-Profile': 'hoho' } });
   check(!res.ok && !res2.ok, `公開キーでは 表 ${table} を 読めない`, `${res.status} / ${res2.status}`);
+}
+{
+  const r = await rpc('hoho_admin_me', { p_token: token() });
+  check(r.status === 200 && r.body?.status === 'invalid_token', '管理者のセッション確認関数が ある（知らない合言葉は invalid_token）', `${r.status} ${short(r.body)}`);
+}
+{
+  const r = await rpc('hoho_admin_logout', { p_token: token() });
+  check(r.status === 200 && r.body?.status === 'ok', '管理者のログアウト関数が ある', `${r.status} ${short(r.body)}`);
+}
+{
+  const r = await rpc('hoho_admin_list_users', { p_token: token() });
+  check(r.status === 200 && r.body?.status === 'invalid_token', '管理者の一覧取得関数が ある（知らない合言葉は invalid_token）', `${r.status} ${short(r.body)}`);
+}
+{
+  const r = await rpc('hoho_admin_login', { p_id: '', p_password: '' });
+  check(r.status === 200 && r.body?.status === 'no', '管理者のログイン関数が ある（空欄は no）', `${r.status} ${short(r.body)}`);
 }
 {
   const r = await rpc('sha256_hex', { p: 'x' });

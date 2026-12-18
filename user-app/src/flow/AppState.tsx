@@ -1,11 +1,13 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { findAdmin } from '../lib/admin';
+import { logoutAdminOnServer, restoreAdminSession, useServerAdmin } from '../lib/adminServer';
 import { dayKey, now } from '../lib/dates';
 import type { MotionSignal } from '../lib/motion';
 import { checkMotionAccess, recheckMotionAccess, requestSensorPermissions, watchAccelerometer, type MotionAccess } from '../lib/permissions';
+import { serverConfig } from '../lib/serverConfig';
 import { playSound } from '../lib/sound';
 import { readJson, writeJson } from '../lib/storage';
-import { ensureSampleData, findUser, getStore, recordSteps, useStore } from '../lib/store';
+import { ensureSampleData, findUser, getStore, recordSteps, setAdminSession, useStore } from '../lib/store';
 import { sendOnHide } from '../lib/sync';
 import type { AdminAccount, AppUser, Birthday, Gender, ShareConsent } from '../lib/types';
 import { isRouteId, loginSteps, registerSteps, routeInfo, type RouteId } from './routes';
@@ -78,6 +80,8 @@ interface AppState {
   user: AppUser | null;
   /** 管理者画面にログインしている アカウント */
   admin: AdminAccount | null;
+  /** 管理者画面からログアウトする */
+  logoutAdmin: () => void;
   /** 管理者画面で 開いている利用者 */
   adminUserId: string | null;
   setAdminUserId: (id: string | null) => void;
@@ -135,7 +139,9 @@ function routeFromHash(fallback: RouteId): RouteId {
 
 export function AppStateProvider({ children }: { children: ReactNode }) {
   const user = useStore((s) => s.users.find((u) => u.id === s.sessionUserId) ?? null);
-  const admin = useStore((s) => findAdmin(s.adminSessionId));
+  const localAdmin = useStore((s) => findAdmin(s.adminSessionId));
+  const serverAdmin = useServerAdmin();
+  const admin = serverConfig.status === 'on' ? serverAdmin : localAdmin;
   const [route, setRoute] = useState<RouteId>(() => routeFromHash(getStore().sessionUserId ? 'home' : 'start'));
   const [registration, setRegistration] = useState<RegistrationDraft>(restoreDraft);
   const [loginDraft, setLoginDraft] = useState<LoginDraft>(EMPTY_LOGIN);
@@ -165,6 +171,10 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   /** ふやすと センサーを聞きなおす（値が届くかを 最初から見なおす） */
   const [sensorRestart, setSensorRestart] = useState(0);
   const [pageVisible, setPageVisible] = useState(() => document.visibilityState !== 'hidden');
+
+  useEffect(() => {
+    if (serverConfig.status === 'on') void restoreAdminSession();
+  }, []);
 
   useEffect(() => {
     const onHashChange = () => setRoute(routeFromHash('start'));
@@ -215,6 +225,12 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     setAdminUserIdState(id);
     writeJson(ADMIN_USER_KEY, id);
   }, []);
+
+  const logoutAdmin = useCallback(() => {
+    if (serverConfig.status === 'on') void logoutAdminOnServer();
+    else setAdminSession(null);
+    setAdminUserId(null);
+  }, [setAdminUserId]);
 
   const setWalk = (next: WalkState) => {
     walkRef.current = next;
@@ -419,6 +435,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       resetLogin,
       user,
       admin,
+      logoutAdmin,
       adminUserId,
       setAdminUserId,
       walk,
@@ -434,7 +451,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       registerOrder: registerSteps(useLoginLetter),
       loginOrder: loginSteps(useLoginLetter),
     }),
-    [route, navigate, registration, updateRegistration, resetRegistration, loginDraft, updateLogin, resetLogin, user, admin, adminUserId, setAdminUserId, walk, startWalking, stopWalking, walkDemoSteps, motionAccess, allowMotion, motionSignal, recheckMotion, useLoginLetter, setUseLoginLetter],
+    [route, navigate, registration, updateRegistration, resetRegistration, loginDraft, updateLogin, resetLogin, user, admin, logoutAdmin, adminUserId, setAdminUserId, walk, startWalking, stopWalking, walkDemoSteps, motionAccess, allowMotion, motionSignal, recheckMotion, useLoginLetter, setUseLoginLetter],
   );
 
   return <AppStateContext.Provider value={value}>{children}</AppStateContext.Provider>;

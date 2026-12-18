@@ -110,12 +110,19 @@ export interface AppUser extends Profile {
   facilityId: string;
   /** 担当のケアマネージャー（管理者側のアカウントID） */
   careManagerId: string | null;
+  /** サーバーから取得した 担当ケアマネージャーの名前（表示用） */
+  careManagerName?: string | null;
   shares: Record<ShareTarget, ShareState>;
   textSize: TextSize;
   /** 日ごとの歩数（日付 YYYY-MM-DD → 歩数） */
   days: Record<string, number>;
   /** 最後に記録を受け取った日時（N-19） */
   lastSyncAt: string | null;
+  /**
+   * 1日の目標歩数を 最後に 変えた日時（本人が この端末で 変えた／サーバーから 取りこんだ）。
+   * 管理者も 目標を 変えるので、サーバーの 目標の 変更日時と くらべて あとのほうを残す。前の版の 記録には ない
+   */
+  goalChangedAt?: string | null;
   game: GameState;
   registeredAt: string;
   /** デモ用のサンプルの利用者 */
@@ -134,7 +141,8 @@ export type AdminRole = 'staff' | 'careManager';
 export interface AdminAccount {
   /** ログインに使うアカウントID */
   id: string;
-  password: string;
+  /** デモ用の仮パスワード（サーバー認証では ブラウザに持たない） */
+  password?: string;
   name: string;
   role: AdminRole;
   /** 画面に出す 所属 */

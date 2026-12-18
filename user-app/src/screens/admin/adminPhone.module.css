@@ -514,3 +514,28 @@
   gap: 16px;
   margin-top: 24px;
 }
+
+.goalDialogError {
+  margin-top: 14px;
+}
+
+.statusBox {
+  margin-top: 24px;
+  padding: 20px 18px;
+  border-radius: var(--radius-card);
+  background: var(--color-sand);
+  font-size: 17px;
+  line-height: 1.6;
+  color: var(--color-sumi);
+}
+
+.retryButton {
+  margin-top: 14px;
+  padding: 8px 16px;
+  border: 1.5px solid var(--color-sumi);
+  border-radius: 12px;
+  background: var(--color-white);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--color-sumi);
+}
