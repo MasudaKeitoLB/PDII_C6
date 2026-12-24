@@ -28,6 +28,7 @@ import { dressedHero } from '../../lib/heroLook';
 import { playOf } from '../../lib/play';
 import { SCENE_WIDTH, SKY_CROP, homeSceneHeight, numberEm } from '../../lib/homeFit';
 import type { EnemyId } from '../../lib/types';
+import { TutorialInvite } from '../quest/TutorialInvite';
 import s from './app.module.css';
 
 /** 次に会う敵の 場面の中の位置（左はし）。足もとは 道の上 y=254 にそろえる */
@@ -114,6 +115,7 @@ export function HomeScreen() {
     <Screen
       title="ホーム（冒険）"
       tab="adventure"
+      overlay={<TutorialInvite />}
       scene={
         <FitScene width={SCENE_WIDTH} height={sceneHeight} cropTop={fit === 'full' ? 0 : SKY_CROP}>
           {/* 歩いている 間は 歩きスマホ防止の 下に なるので、目じるしを 押せなくし、動きも 止める */}

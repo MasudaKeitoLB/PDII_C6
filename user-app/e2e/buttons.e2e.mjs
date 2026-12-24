@@ -1659,6 +1659,266 @@ await test('58 アイコンから開いた直後（URL に # が ない）でも
   await page.getByLabel('今日の歩数').waitFor({ state: 'visible' });
 });
 
+// ---- 使い方・季節の おだい・図鑑・称号（S-01・S-02・S-16・S-17）----
+console.log('使い方・おだい・図鑑・称号');
+
+const NEW_PERSON = { name: '新井 一郎', birthday: { year: 1950, month: 4, day: 1 }, letter: 'A', nickname: 'いちろう', gender: 'male', heightCm: 165, weightKg: 60, dailyGoalSteps: 5000 };
+/** はじめて 登録した人で ログインした ところから */
+const enterNewPerson = async () => {
+  await go('start');
+  await page.evaluate(async (p) => {
+    const s = await import('/src/lib/store.ts');
+    s.resetAll();
+    s.registerAppUser(p, true);
+  }, NEW_PERSON);
+};
+/** いまの人の 記録を 日付ごとに 入れて 歩かせる（{ 何日前: 歩数 }）。成果は 見おわった ことに する */
+const walkOn = (byDaysAgo) =>
+  page.evaluate(async (list) => {
+    const s = await import('/src/lib/store.ts');
+    const id = s.getStore().sessionUserId;
+    for (const [ago, steps] of Object.entries(list)) {
+      const d = new Date();
+      s.recordSteps(id, steps, new Date(d.getFullYear(), d.getMonth(), d.getDate() - Number(ago), 12));
+    }
+    s.finishAdventure(id);
+  }, byDaysAgo);
+const playState = () =>
+  page.evaluate(async () => {
+    const s = await import('/src/lib/store.ts');
+    const p = await import('/src/lib/play.ts');
+    const u = s.findUser(s.getStore().sessionUserId);
+    return { ...p.playOf(u), balance: p.pointBalance(u) };
+  });
+const card = () => page.locator('[data-card]').getAttribute('data-card');
+const invite = () => dialog('使い方の 案内');
+
+await test('70 使い方の 案内：はじめての人の ホームで 1回だけ。「あとで」を 押すと 次からは 出ない。歩いた人・見本の人には 出ない', async () => {
+  await enterNewPerson();
+  await go('home');
+  await visible(invite(), '使い方の 案内');
+  await btn('あとで').click();
+  await invite().waitFor({ state: 'detached' });
+  await go('records');
+  await go('home');
+  await visible(page.getByLabel('今日の歩数'), 'ホーム');
+  assert((await invite().count()) === 0, '2回目も 案内が 出ている');
+  await enterNewPerson();
+  await walkOn({ 0: 200 });
+  await go('home');
+  await visible(page.getByLabel('今日の歩数'), 'ホーム');
+  assert((await invite().count()) === 0, '歩いたことの ある 人に 案内が 出ている');
+  await reset();
+  await enterSample();
+  assert((await invite().count()) === 0, '見本の人に 案内が 出ている');
+});
+
+await test('71 使い方：案内からは「準備が できました」と 重ならない 4枚。「戻る」で 前の 1枚、さいごの ボタンで ホームへ', async () => {
+  await enterNewPerson();
+  await go('home');
+  await btn('使い方を 見る').click();
+  await waitHash('tutorial');
+  const seen = [await card()];
+  for (let i = 0; i < 3; i++) {
+    await btn('つぎへ').click();
+    seen.push(await card());
+  }
+  assert(seen.join() === 'result,open,treasure,together', `出た 順：${seen}`);
+  await btn('戻る').click();
+  assert((await card()) === 'treasure', '「戻る」で 前の 1枚に もどらない');
+  await btn('つぎへ').click();
+  assert((await btn('とばす').count()) === 0, 'さいごの 1枚に「とばす」が ある');
+  await btn('冒険を はじめる').click();
+  await waitHash('home');
+  assert((await invite().count()) === 0, '見おわったのに 案内が 出ている');
+});
+
+await test('72 使い方：「わたし」から 6枚を 何度でも 見られて、いつでも とばせる', async () => {
+  await reset();
+  await enterSample();
+  for (const skipAt of [0, 2]) {
+    await go('me');
+    await btnLike(/使い方を 見る/).click();
+    await waitHash('tutorial');
+    assert((await card()) === 'walk', 'はじめの 1枚が ちがう');
+    for (let i = 0; i < skipAt; i++) await btn('つぎへ').click();
+    await btn('とばす').click();
+    await waitHash('me');
+  }
+  await btnLike(/使い方を 見る/).click();
+  for (let i = 0; i < 5; i++) await btn('つぎへ').click();
+  await btn('おわる').click();
+  await waitHash('me');
+  await btnLike(/使い方を 見る/).click();
+  await btn('戻る').click();
+  await waitHash('me');
+});
+
+await test('73 季節の おだい：達成した ごほうびを 自分で 受け取る。続けて 2回 押しても 1回分で、しるしも 消える', async () => {
+  await enterNewPerson();
+  await go('together');
+  assert((await page.locator('[data-news-mark]').count()) === 0, 'まだ 何も ないのに しるしが ある');
+  await page.evaluate(async () => {
+    const q = await import('/src/lib/quests.ts');
+    const { dayKey } = await import('/src/lib/dates.ts');
+    const today = dayKey(new Date());
+    // 運営者が 足した おだいも 同じ所に 混ざる
+    q.provideQuests([{ id: 'e2e-op', title: '商店街の 日', note: '', start: today, end: q.shiftDay(today, 3), goal: { kind: 'steps', steps: 500 }, reward: { points: 40 } }, { id: 'こわれた おだい' }]);
+  });
+  await walkOn({ 0: 600 });
+  await visible(page.getByRole('navigation').locator('button', { hasText: 'みんな' }).locator('[data-news-mark]'), 'みんなの しるし');
+  await go('together-quests');
+  const quest = page.locator('[data-quest="e2e-op"]');
+  await visible(quest.getByText('いま 600歩'), 'いまの 歩数');
+  const before = (await playState()).balance;
+  await btn('商店街の 日の ごほうびを 受け取る').evaluate((b) => {
+    b.click();
+    b.click();
+  });
+  await visible(dialog('受け取った ごほうび').getByText('＋40 ポイント'), '受け取った 窓');
+  await btn('とじる').click();
+  await visible(quest.getByText('受け取りました'), '受け取った しるし');
+  const after = await playState();
+  assert(after.balance === before + 40, `ポイントが ${before} → ${after.balance}`);
+  assert(after.points.filter((e) => e.ref === 'e2e-op').length === 1, '二重に 受け取っている');
+  await btn('戻る').click();
+  await waitHash('together');
+});
+
+await test('74 季節の おだい：1日も 歩いていない 人にも いまの おだいが 出て、終わった おだいを 責めない', async () => {
+  await enterNewPerson();
+  await go('together-quests');
+  await visible(page.getByRole('region', { name: 'いまの おだい' }).locator('[data-quest]'), 'いまの おだい');
+  assert((await btnLike(/受け取る/).count()) === 0, '達成していないのに 受け取れる');
+  const text = await page.locator('main').innerText();
+  assert(!/失敗|できません|ざんねん|残念|終了|あと \d+日/.test(text), 'せかす・責める ことばが ある');
+});
+
+await test('75 図鑑：道の ページを 開いて、会った 敵の 一言を 見る。会っていない レアは 名前も 絵も 出ない', async () => {
+  await enterNewPerson();
+  await walkOn({ 0: 750 });
+  await go('treasure-zukan');
+  await visible(page.getByText('会えた 敵 1体 ／ 100体'), '会えた 数');
+  await btnLike(/^はなあかりの小道/).click();
+  const cells = page.locator('[data-zukan]');
+  await cells.first().waitFor({ state: 'visible' });
+  assert((await cells.count()) === 14, `${await cells.count()}体 出ている`);
+  assert((await page.locator('[data-yet]').count()) === 13, 'まだの 数が ちがう');
+  const html = await page.locator('main').innerHTML();
+  assert(!/どんぶらこ|donburako/.test(html), '会っていない レアの 名前か 絵が 出ている');
+  await visible(page.getByText('？？？'), 'レアの ？？？');
+  const met = page.locator('button[data-zukan]');
+  await met.click();
+  await visible(page.getByRole('dialog').getByText('1回 会いました'), '敵の 窓');
+  await btn('とじる').click();
+  await page.getByRole('dialog').waitFor({ state: 'detached' });
+  await btn('戻る').click();
+  await visible(page.getByText('会えた 敵 1体 ／ 100体'), '表紙');
+  await btn('戻る').click();
+  await waitHash('treasure');
+});
+
+await test('76 図鑑：道の ふつう 12体が そろうと かざり糸を 1回だけ 受け取れて、「ぼうし」の ページに のる', async () => {
+  await enterNewPerson();
+  await walkOn({ 0: 12000 });
+  await go('treasure');
+  await visible(page.getByRole('navigation').locator('button', { hasText: 'たから' }).locator('[data-news-mark]'), 'たからの しるし');
+  await go('treasure-zukan');
+  await btnLike(/^はなあかりの小道/).click();
+  await btn('さくらの かざり糸を 受け取る').evaluate((b) => {
+    b.click();
+    b.click();
+  });
+  await visible(dialog('受け取った ごほうび'), '受け取った 窓');
+  await btn('とじる').click();
+  await visible(page.getByText('受け取りました', { exact: true }), '受け取った しるし');
+  assert((await playState()).gains.filter((g) => g.id === 'zukan:road-1').length === 1, '二重に 受け取っている');
+  await btn('戻る').click();
+  await btnLike(/^ぼうし/).click();
+  await visible(page.locator('button[data-zukan="hat-sakura"]'), 'ぼうしの ページの さくら');
+  await page.locator('button[data-zukan="hat-sakura"]').click();
+  await visible(page.getByRole('dialog', { name: 'さくらの かざり糸' }), 'ものの 窓');
+  await btn('とじる').click();
+});
+
+await test('77 図鑑：100体に 会った人でも、どの ページも すぐ 開く（1ページの 絵は 14体まで）', async () => {
+  await enterNewPerson();
+  await walkOn({ 0: 960000 });
+  await go('treasure-zukan');
+  for (const name of ['はなあかりの小道', 'わかばの田んぼ道', 'ゆうすずみ商店街', 'うみかぜの浜', 'みのりの里山', 'ゆきあかりの縁側', 'めぐりの丘', '年こしの峠']) {
+    const ms = await btnLike(new RegExp(`^${name}`)).evaluate(async (b) => {
+      const at = performance.now();
+      b.click();
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      return performance.now() - at;
+    });
+    const n = await page.locator('[data-zukan]').count();
+    assert(n === (name === '年こしの峠' ? 2 : 14), `${name}：${n}体`);
+    assert(ms < 1000, `${name}：開くのに ${Math.round(ms)}ミリ秒`);
+    await btn('戻る').click();
+  }
+});
+
+await test('78 称号：歩いた その日に 1つめ。開くと「新しい」が 消え、もらったことが 記録に 残る', async () => {
+  await enterNewPerson();
+  await walkOn({ 0: 150 });
+  await go('records');
+  await visible(btnLike(/^称号 ?新しい/), '称号の 行の「新しい」');
+  await btnLike(/^称号/).click();
+  await waitHash('records-titles');
+  await visible(page.getByRole('region', { name: '新しく もらった 称号' }).getByText('はじめの 一歩'), 'はじめの 称号');
+  await visible(page.getByText('いま 1日 ／ 3日'), 'まだの 称号の いま');
+  assert((await page.getByRole('region', { name: 'これからの 称号' }).locator('[data-title]').count()) === 3, 'はじめに 出る まだの 称号は 3つ');
+  await btn('ほかの 称号も 見る').click();
+  assert((await page.getByRole('region', { name: 'これからの 称号' }).locator('[data-title]').count()) > 20, 'ほかの 称号が 出ない');
+  await btn('戻る').click();
+  await waitHash('records');
+  assert((await btnLike(/^称号 ?新しい/).count()) === 0, '見たのに「新しい」が 残っている');
+  assert((await page.getByRole('navigation').locator('button', { hasText: '記録' }).locator('[data-news-mark]').count()) === 0, '見たのに しるしが 残っている');
+  assert('ippo' in (await playState()).titles, 'もらった 称号が 残っていない');
+});
+
+await test('79 使い方・おだい・図鑑・称号：短い スマホでも 横に はみ出さず、ボタンは 56px 以上（文字の大きさ 3つ）', async () => {
+  const phone = await openPhone();
+  try {
+    for (const [width, height] of SHORT_PHONES) {
+      await phone.setViewportSize({ width, height });
+      for (const size of ['normal', 'large', 'xlarge']) {
+        for (const route of ['tutorial', 'together-quests', 'treasure-zukan', 'records-titles']) {
+          await phone.evaluate(
+            async ([sz, r]) => {
+              const s = await import('/src/lib/store.ts');
+              s.setTextSize('s-yamada', sz);
+              location.hash = r;
+            },
+            [size, route],
+          );
+          await phone.waitForTimeout(120);
+          const m = await phone.evaluate(() => {
+            const all = [...document.querySelectorAll('main section *')].filter((e) => !e.closest('[aria-hidden="true"], [class*="picBox"]'));
+            const wide = all.filter((e) => e.getBoundingClientRect().right > innerWidth + 0.5).map((e) => e.className);
+            const low = [...document.querySelectorAll('main button')].filter((b) => b.getBoundingClientRect().height < 55.5).map((b) => b.innerText);
+            return { wide, low };
+          });
+          const at = `${route} ${width}×${height} ${size}`;
+          assert(m.wide.length === 0, `${at}：はみ出し ${m.wide.slice(0, 2)}`);
+          assert(m.low.length === 0, `${at}：低い ボタン ${m.low}`);
+        }
+      }
+    }
+    // 使い方は どの 1枚も「つぎへ」が 画面の 中に ある
+    await phone.evaluate(() => (location.hash = 'tutorial'));
+    const nextButton = phone.getByRole('button', { name: 'つぎへ', exact: true });
+    for (let i = 0; i < 5; i++) {
+      const box = await nextButton.boundingBox();
+      assert(box.y + box.height <= 553, `${i + 1}枚め：「つぎへ」が 画面の 外`);
+      await nextButton.click();
+    }
+  } finally {
+    await phone.close();
+  }
+});
+
 // ---- まとめ ----
 await test('27 画面のエラー・警告が出ていない', async () => {
   const filtered = problems.filter((p) => !/favicon\.ico|fonts\.(googleapis|gstatic)/i.test(p));
