@@ -81,6 +81,18 @@ test('頭が 下がる コマでは ぼうしも 同じだけ 下がる', () => 
   }
 });
 
+test('ぼうしと つえを いっしょに 着けても、ぼうしの 形は かわらない（前の つばが のこらない）', () => {
+  for (const hat of Object.keys(HERO_HATS)) {
+    for (const tool of Object.keys(HERO_TOOLS)) {
+      for (const frame of ['stand', 'walk1', 'walk2', 'walk3', 'walk4'] as const) {
+        const alone = dressedCells(frame, { ...NONE, hat });
+        const both = dressedCells(frame, { ...NONE, hat, tool });
+        for (let y = 0; y <= 6; y += 1) assert.deepEqual(both[y].slice(0, 17), alone[y], `${hat} と ${tool} ${frame} ${y}行目`);
+      }
+    }
+  }
+});
+
 test('ものの表と 絵が そろっている', () => {
   assert.equal(new Set(all.map((i) => i.id)).size, all.length, 'id の 重なり');
   assert.equal(new Set(all.map((i) => i.name)).size, all.length, '名前の 重なり');

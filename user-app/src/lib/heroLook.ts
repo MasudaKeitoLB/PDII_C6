@@ -89,7 +89,7 @@ export function dressedCells(frame: HeroFrame, look: LookItems): (string | null)
   } else if (hat) {
     // 今の ぼうし（つばの 下の かげまで）を 外して、新しい ぼうしを のせる
     for (let y = 0; y <= 5 + dip; y += 1) for (let x = 0; x < 14; x += 1) if ((base[y][x] ?? '.') !== '.') out[y][x] = null;
-    if (frame === 'stand') for (const x of [14, 15, 16]) out[5][x] = tool ? out[5][x] : null;
+    if (frame === 'stand') for (const x of [14, 15, 16]) out[5][x] = null;
     const brow = 6 + dip;
     out[brow][1] = null;
     if (frame === 'stand') out[brow][14] = null;

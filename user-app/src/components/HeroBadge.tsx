@@ -16,6 +16,8 @@ const FACE_CELLS = 16;
 
 /** 小さな 主人公（ともだちの 一覧など）。かざりなので 読み上げない（名前は まわりの文で 伝える） */
 export function HeroBadge({ look, size = 56, face = false }: HeroBadgeProps) {
+  // 顔だけの ときは、とちゅうで 切れて 見える つえは 出さない
+  const wear = face && look ? { ...look, tool: null } : look;
   const height = face ? (size * ROWS) / FACE_CELLS : size;
   return (
     <span
@@ -23,7 +25,7 @@ export function HeroBadge({ look, size = 56, face = false }: HeroBadgeProps) {
       data-hero-badge
       style={{ display: 'flex', flex: 'none', justifyContent: face ? 'flex-start' : 'center', alignItems: 'flex-start', width: size, height: size, overflow: 'hidden' }}
     >
-      <img src={dressedHero('stand', look) ?? hero} alt="" style={{ flex: 'none', height }} />
+      <img src={dressedHero('stand', wear) ?? hero} alt="" style={{ flex: 'none', height }} />
     </span>
   );
 }
