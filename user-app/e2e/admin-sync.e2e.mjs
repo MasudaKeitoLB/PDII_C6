@@ -1,4 +1,4 @@
-// 管理者画面のサーバー連携の動作テスト：入口コードでの分岐・管理者ログイン・一覧・測定結果・目標変更・共有停止・ログアウトを検証する。
+// 管理者画面のサーバー連携の動作テスト：入口コードでの分岐・管理者ログイン・一覧・測定結果・目標変更・担当などの変更・共有停止・ログアウトを検証する。
 // 使い方：`npm run e2e:admin`（このテストが 自分で 開発サーバーを mode=e2e-sync で起動する。本物のサーバーにはつながない）
 
 import { randomBytes } from 'node:crypto';
@@ -28,7 +28,8 @@ const until = async (fn, ms, msg) => {
     await sleep(100);
   }
 };
-const ymd = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+/** 日本の日付（本物の サーバーと 同じ）。back 日前 */
+const ymd = (back = 0) => new Date(Date.now() + (9 - back * 24) * 3_600_000).toISOString().slice(0, 10);
 
 // ---------- にせのサーバー（利用者同期 + 管理者RPC） ----------
 
@@ -117,21 +118,34 @@ function createFakeServer() {
     return u.careManagerId === admin.id && u.shares.get('careManager')?.agreed === true;
   };
 
-  const adminUserJson = (u, includeRangeDays) => {
+  // 目標の 変わり目（日付 → その日からの 目標。20261225170000 の hoho.daily_goals と 同じ）
+  const setGoalOf = (u, goal, day = ymd()) => {
+    u.goals ??= new Map([[u.registeredAt.slice(0, 10), u.profile.dailyGoalSteps]]);
+    u.goals.set(day, goal);
+    u.profile.dailyGoalSteps = goal;
+  };
+  const goalOn = (u, day) => {
+    const changes = [...(u.goals ?? [])].sort(([a], [b]) => (a < b ? -1 : 1));
+    return (changes.filter(([from]) => from <= day).at(-1) ?? changes[0] ?? [day, u.profile.dailyGoalSteps])[1];
+  };
+
+  // 本物と 同じ形（20261225170000）：生年月日・性別・身長・体重は 返さず、年齢・距離・カロリーを 計算して 返す
+  const adminUserJson = (u, detail) => {
+    const p = u.profile;
+    const km = (steps) => Number(((steps * Math.round(p.heightCm * 0.37)) / 100000).toFixed(1));
+    const kcal = (steps) => Math.round(steps * p.weightKg * 0.00062);
     const daysObj = {};
     for (const [date, per] of u.days.entries()) {
-      if (includeRangeDays || date === ymd()) {
+      if (detail ? date >= ymd(34) : date === ymd() || date === ymd(7)) {
         daysObj[date] = [...per.values()].reduce((sum, n) => sum + n, 0);
       }
     }
+    const todaySteps = daysObj[ymd()] ?? 0;
     return {
       id: u.id,
       name: u.profile.name,
       kana: u.kana ?? null,
-      birthday: u.profile.birthday,
-      gender: u.profile.gender,
-      heightCm: u.profile.heightCm,
-      weightKg: u.profile.weightKg,
+      age: Number(ymd().slice(0, 4)) - Number(p.birthday.slice(0, 4)) - (ymd().slice(5) < p.birthday.slice(5) ? 1 : 0),
       careLevel: u.careLevel ?? null,
       dailyGoalSteps: u.profile.dailyGoalSteps,
       facilityId: u.facilityId,
@@ -139,7 +153,14 @@ function createFakeServer() {
       careManagerName: u.careManagerId ? admins.get(u.careManagerId)?.name ?? null : null,
       lastSyncAt: u.lastReceivedAt,
       registeredAt: u.registeredAt,
+      todaySteps,
+      todayDistanceKm: km(todaySteps),
+      todayKcal: kcal(todaySteps),
       days: daysObj,
+      ...(detail && {
+        dailyMetrics: Object.fromEntries(Object.entries(daysObj).map(([date, steps]) => [date, { steps, distanceKm: km(steps), kcal: kcal(steps) }])),
+        dayGoals: Object.fromEntries(Array.from({ length: 35 }, (_, n) => [ymd(n), goalOn(u, ymd(n))])),
+      }),
     };
   };
 
@@ -178,7 +199,7 @@ function createFakeServer() {
         else if (c.type === 'goal') {
           // 本物と同じ：目標の 変更日時より 新しいときだけ（20261218100000_hoho_goal_sync.sql）
           if (!u.goalChangedAt || c.changedAt > u.goalChangedAt) {
-            u.profile.dailyGoalSteps = c.dailyGoalSteps;
+            setGoalOf(u, c.dailyGoalSteps);
             u.goalChangedAt = c.changedAt;
           }
         } else if (c.type === 'share') u.shares.set(c.target, { agreed: c.agreed, changedAt: c.changedAt });
@@ -227,7 +248,7 @@ function createFakeServer() {
       if (!adminId) return { status: 'invalid_token' };
       const admin = admins.get(adminId);
       const visible = [...users.values()].filter((u) => canSee(admin, u)).map((u) => adminUserJson(u, false));
-      return { status: 'ok', fetchedAt: nowIso(), users: visible };
+      return { status: 'ok', fetchedAt: nowIso(), today: ymd(), users: visible };
     },
     hoho_admin_get_user(a) {
       const adminId = adminSessions.get(a.p_token);
@@ -235,7 +256,7 @@ function createFakeServer() {
       const admin = admins.get(adminId);
       const u = users.get(a.p_user_id);
       if (!u || !canSee(admin, u)) return { status: 'forbidden' };
-      return { status: 'ok', fetchedAt: nowIso(), user: adminUserJson(u, true) };
+      return { status: 'ok', fetchedAt: nowIso(), today: ymd(), user: adminUserJson(u, true) };
     },
     hoho_admin_set_goal(a) {
       const adminId = adminSessions.get(a.p_token);
@@ -244,9 +265,27 @@ function createFakeServer() {
       const u = users.get(a.p_user_id);
       if (!u || !canSee(admin, u)) return { status: 'forbidden' };
       if (typeof a.p_goal !== 'number' || a.p_goal < 100 || a.p_goal > 100000) return { status: 'invalid' };
-      u.profile.dailyGoalSteps = a.p_goal;
+      setGoalOf(u, a.p_goal);
       u.goalChangedAt = nowIso();
       return { status: 'ok', dailyGoalSteps: a.p_goal, updatedAt: u.goalChangedAt };
+    },
+    hoho_admin_list_care_managers(a) {
+      const admin = admins.get(adminSessions.get(a.p_token));
+      if (!admin) return { status: 'invalid_token' };
+      if (admin.role !== 'staff') return { status: 'forbidden' };
+      const careManagers = [...admins.values()].filter((m) => m.role === 'careManager' && m.facilityId === admin.facilityId);
+      return { status: 'ok', careManagers: careManagers.map(({ id, name, organization }) => ({ id, name, organization })) };
+    },
+    hoho_admin_update_user_meta(a) {
+      const admin = admins.get(adminSessions.get(a.p_token));
+      if (!admin) return { status: 'invalid_token' };
+      const u = users.get(a.p_user_id);
+      if (admin.role !== 'staff' || !u || !canSee(admin, u)) return { status: 'forbidden' };
+      if (a.p_care_manager_id && a.p_care_manager_id !== u.careManagerId && admins.get(a.p_care_manager_id)?.role !== 'careManager') return { status: 'invalid' };
+      u.careManagerId = a.p_care_manager_id;
+      u.careLevel = a.p_care_level;
+      u.kana = a.p_kana;
+      return { status: 'ok', careManagerId: u.careManagerId, careManagerName: admins.get(u.careManagerId)?.name ?? null, careLevel: u.careLevel, kana: u.kana };
     },
   };
 
@@ -289,8 +328,8 @@ const results = [];
 const problems = [];
 const hosts = new Set();
 
-async function newDevice(viewport = { width: 1440, height: 900 }) {
-  const context = await browser.newContext({ viewport });
+async function newDevice(viewport = { width: 1440, height: 900 }, timezoneId = 'Asia/Tokyo') {
+  const context = await browser.newContext({ viewport, timezoneId });
   await context.route(/fonts\.(googleapis|gstatic)\.com/, (route) =>
     route.fulfill({ status: 200, contentType: route.request().url().includes('googleapis') ? 'text/css' : 'font/woff2', body: '' }),
   );
@@ -433,7 +472,12 @@ await test('06 PC測定結果・目標変更：サーバーに保存され、再
   await pcAdmin.page.getByRole('link', { name: '山田 花子', exact: true }).click();
   await pcAdmin.waitHash('admin-pc-user');
   await pcAdmin.page.getByRole('heading', { name: '山田 花子 さん' }).waitFor({ state: 'visible' });
-  await pcAdmin.page.getByText('担当ケアマネージャー：佐藤 恵子').waitFor({ state: 'visible' });
+  // 生年月日・身長・体重が 返ってこなくても、年齢・距離・カロリーが 出る（M-03）
+  await pcAdmin.page.getByText(/^\d+歳・なし・担当ケアマネージャー：/).waitFor({ state: 'visible' });
+  const age = Number((await pcAdmin.page.getByText(/^\d+歳・なし/).textContent()).match(/^\d+/)[0]);
+  assert(age === Number(ymd().slice(0, 4)) - 1947 - (ymd().slice(5) < '05-03' ? 1 : 0), `年齢が ちがう（${age}歳）`);
+  await pcAdmin.page.getByRole('region', { name: '移動距離' }).getByText('1.3 km').waitFor({ state: 'visible' });
+  await pcAdmin.page.getByRole('region', { name: '消費カロリー' }).getByText('73 kcal').waitFor({ state: 'visible' });
   await pcAdmin.btn('変更する').click();
   await pcAdmin.btn('＋ 500歩').click();
   await pcAdmin.btn('この目標にする').click();
@@ -445,6 +489,15 @@ await test('06 PC測定結果・目標変更：サーバーに保存され、再
   await pcAdmin.waitHash('admin-pc-user');
   await pcAdmin.page.getByRole('heading', { name: '山田 花子 さん' }).waitFor({ state: 'visible' });
   await pcAdmin.page.getByText('5,500').first().waitFor({ state: 'visible' });
+});
+
+await test('06a ログインは このタブの間だけ 残る（sessionStorage）。閉じて 開きなおすと もう一度 ログインが いる（H-05）', async () => {
+  const kept = await pcAdmin.page.evaluate(() => [Object.keys(sessionStorage).includes('hoho.admin.session.v1'), JSON.stringify(localStorage).includes('hoho.admin.session')]);
+  assert(kept[0] && !kept[1], `ログインの 置き場所が ちがう（session ${kept[0]}・local ${kept[1]}）`);
+  const other = await pcAdmin.context.newPage();
+  await other.goto(`${BASE}#admin-pc-list`);
+  await other.locator('#admin-pc-id').waitFor({ state: 'visible' });
+  await other.close();
 });
 
 await test('06b 管理者が変えた目標が 本人の端末に届き、本人が文字の大きさを変えても 元にもどらない（M-19）', async () => {
@@ -469,6 +522,76 @@ await test('06b 管理者が変えた目標が 本人の端末に届き、本人
   assert((await localGoal()) === 5500, '本人の端末の目標が 元にもどった');
 });
 
+await test('06c 目標を 上げても、過ぎた日の「達成」は 残る（M-09）', async () => {
+  const u = server.users.get(hanakoId);
+  u.days.set(ymd(1), new Map([['dev-hanako', 3500]]));
+  u.days.set(ymd(2), new Map([['dev-hanako', 2000]]));
+  u.goals = new Map([[ymd(5), 3000], [ymd(), 5500]]);
+  await pcAdmin.page.reload();
+  const row = (n) => pcAdmin.page.getByRole('row').nth(n);
+  await pcAdmin.page.getByRole('table').waitFor({ state: 'visible' });
+  // 7日分の 表：いちばん下が 今日
+  await row(7).getByText('あと 3,155歩').waitFor({ state: 'visible' });
+  await row(6).getByText('達成').waitFor({ state: 'visible' });
+  await row(5).getByText('あと 1,000歩').waitFor({ state: 'visible' });
+});
+
+const metaDialog = pcAdmin.page.getByRole('dialog', { name: '利用者の情報を変える' });
+
+await test('06d 施設スタッフが 担当・介護レベル・よみがなを 変えると、サーバーに残る（H-01）', async () => {
+  const u = server.users.get(hanakoId);
+  await pcAdmin.btn('情報を変える').click();
+  await metaDialog.getByRole('option', { name: '木村 和也' }).waitFor({ state: 'attached' });
+  assert((await metaDialog.getByLabel('担当ケアマネージャー').locator('option').allTextContents()).join('/') === 'なし/佐藤 恵子/木村 和也', '担当に えらべる方が ちがう');
+  await metaDialog.getByLabel('よみがな').fill(' やまだ はなこ ');
+  await metaDialog.getByLabel('介護レベル').selectOption('要支援1');
+  await metaDialog.getByLabel('担当ケアマネージャー').selectOption({ label: '木村 和也' });
+  await metaDialog.getByRole('button', { name: 'この内容にする', exact: true }).click();
+  await metaDialog.waitFor({ state: 'detached' });
+  await pcAdmin.page.getByText('歳・要支援1・担当ケアマネージャー：木村 和也').waitFor({ state: 'visible' });
+  assert(u.kana === 'やまだ はなこ' && u.careLevel === '要支援1' && u.careManagerId === 'cm-kimura-0207', `サーバーに 残っていない（${u.kana}・${u.careLevel}・${u.careManagerId}）`);
+});
+
+await test('06e 担当の 変更：通信できないときは 入れた内容を のこして 知らせ、もう一度 押すと 保存できる', async () => {
+  const u = server.users.get(hanakoId);
+  await pcAdmin.btn('情報を変える').click();
+  await metaDialog.getByRole('option', { name: '佐藤 恵子' }).waitFor({ state: 'attached' });
+  await metaDialog.getByLabel('担当ケアマネージャー').selectOption({ label: '佐藤 恵子' });
+  server.state.down = true;
+  try {
+    await metaDialog.getByRole('button', { name: 'この内容にする', exact: true }).click();
+    await metaDialog.getByRole('alert').getByText('通信できません').waitFor({ state: 'visible' });
+  } finally {
+    server.state.down = false;
+  }
+  assert(u.careManagerId === 'cm-kimura-0207', '通信できないのに 変わっている');
+  await metaDialog.getByRole('button', { name: 'この内容にする', exact: true }).click();
+  await metaDialog.waitFor({ state: 'detached' });
+  await pcAdmin.page.getByText('担当ケアマネージャー：佐藤 恵子').waitFor({ state: 'visible' });
+  assert(u.careManagerId === 'cm-sato-0412' && u.kana === 'やまだ はなこ' && u.careLevel === '要支援1', 'ほかの項目が 変わっている');
+});
+
+await test('06f 時間帯の 設定が ちがう パソコンでも、サーバーの「今日」の 歩数が 出る（M-09）', async () => {
+  // どの時刻に 流しても、どちらかの 時間帯では 日本と 日付が ちがう
+  for (const zone of ['Pacific/Pago_Pago', 'Pacific/Kiritimati']) {
+    const away = await newDevice({ width: 1280, height: 800 }, zone);
+    await away.page.goto(BASE);
+    await away.go('admin-pc-login');
+    await away.page.locator('#admin-pc-id').fill('temari-tamura01');
+    await away.page.locator('#admin-pc-password').fill('staff-pass');
+    await away.btn('ログイン').click();
+    await away.waitHash('admin-pc-list');
+    await away.page.getByText('2,345').first().waitFor({ state: 'visible' });
+    await away.page.getByRole('link', { name: '山田 花子', exact: true }).click();
+    await away.page.getByRole('region', { name: '本日の歩数' }).getByText('2,345 歩').waitFor({ state: 'visible' });
+    const [, month, day] = ymd().split('-').map(Number);
+    await away.page.getByRole('rowheader', { name: new RegExp(`^${month}月${day}日.*今日$`) }).waitFor({ state: 'visible' });
+    await away.btn('ログアウト').click();
+    await away.waitHash('admin-pc-login');
+    await away.context.close();
+  }
+});
+
 const phoneAdmin = await newDevice({ width: 390, height: 844 });
 
 await test('07 ケアマネージャー（スマホ版）：担当利用者のみ表示され、ログアウトでセッションが失効する', async () => {
@@ -484,6 +607,8 @@ await test('07 ケアマネージャー（スマホ版）：担当利用者の�
   await phoneAdmin.page.getByRole('button', { name: /^山田 花子 79歳/ }).click();
   await phoneAdmin.waitHash('admin-user');
   await phoneAdmin.page.getByRole('heading', { name: '山田 花子 さん' }).waitFor({ state: 'visible' });
+  // 担当などを 変えられるのは 施設のスタッフだけ（H-01）
+  assert((await phoneAdmin.btn('変更する').count()) === 1 && (await phoneAdmin.btn('情報を変える').count()) === 0, 'ケアマネージャーに 担当の変更が 出ている');
   await phoneAdmin.btn('一覧').click();
   await phoneAdmin.waitHash('admin-list');
   await phoneAdmin.btn('ログアウト').click();
@@ -493,6 +618,8 @@ await test('07 ケアマネージャー（スマホ版）：担当利用者の�
 
 await test('08 利用者が共有をやめると、一覧から消えて測定結果も見られなくなる（N-14）', async () => {
   await userDev.go('me-share');
+  // 担当の名前が まだ 届いていない間は、見本の名前を あてない（H-01）
+  assert((await userDev.page.locator('main').getByText('佐藤').count()) === 0, '届いていない 担当の名前が 出ている');
   // 施設・ケアマネの両方を停止（最初にある「見せるのを やめる」を2回）
   for (let i = 0; i < 2; i += 1) {
     await userDev.btn('見せるのを やめる').first().click();
