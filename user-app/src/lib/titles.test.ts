@@ -62,6 +62,12 @@ describe('称号', () => {
     assert.deepEqual(Object.keys(mergePlay(newPlay(), later).titles).sort(), ['ippo', 'mikka']);
   });
 
+  it('節目の 称号は ものも いっしょに もらえる。2回 残しても・2つの 端末でも 1つ', () => {
+    const a = keepTitles(newPlay(), ['ippo', 'hitotsuki'], AT);
+    assert.deepEqual(a.gains, [{ id: 'title:hitotsuki', at: AT.toISOString(), item: 'hat-hanagasa', from: 'title' }]);
+    assert.equal(mergePlay(a, keepTitles(newPlay(), ['hitotsuki'], new Date(0))).gains.length, 1);
+  });
+
   it('いま どれくらいかを、せかさない 言い方で 出す', () => {
     const def = TITLES.find((t) => t.id === 'ichiman')!;
     const p = titleProgress(def.rule, user({ '2026-12-25': 4200 }, 4200));

@@ -67,12 +67,20 @@ export function newTitles(user: TitleUser): TitleDef[] {
     .map((t) => t.def);
 }
 
-/** もらった 称号を 残す。前に もらったものの 日時は 変えない。ふえなければ 同じ play を 返す */
+/** もらった 称号と、いっしょに もらえる ものを 残す。前に もらったものの 日時は 変えない。ふえなければ 同じ play を 返す */
 export function keepTitles(play: PlayState, ids: readonly string[], at: Date): PlayState {
   const fresh = ids.filter((id) => !(id in play.titles));
   if (fresh.length === 0) return play;
   const iso = at.toISOString();
-  return { ...play, titles: { ...play.titles, ...Object.fromEntries(fresh.map((id) => [id, iso])) } };
+  const gains = TITLES.flatMap(({ id, item }) => {
+    const gainId = `title:${id}`;
+    return item && fresh.includes(id) && !play.gains.some((g) => g.id === gainId) ? [{ id: gainId, at: iso, item, from: 'title' as const }] : [];
+  });
+  return {
+    ...play,
+    titles: { ...play.titles, ...Object.fromEntries(fresh.map((id) => [id, iso])) },
+    gains: gains.length > 0 ? [...play.gains, ...gains] : play.gains,
+  };
 }
 
 const comma = (n: number) => n.toLocaleString('en-US');

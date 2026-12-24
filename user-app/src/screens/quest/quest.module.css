@@ -276,10 +276,9 @@
   font-weight: 700;
   white-space: nowrap;
 }
-/* みんなの 絵：むこうの 人は むきと 服の 色を かえる */
+/* みんなの 絵：むこうの 人は こちらを むく */
 .friend {
   transform: scaleX(-1);
-  filter: hue-rotate(170deg) saturate(0.7);
 }
 .phone {
   display: grid;

@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import checkIcon from '../../assets/icon/check.svg';
 import { Button } from '../../components/Button';
+import { ItemSprite } from '../../components/ItemSprite';
 import { ProgressBar } from '../../components/ProgressBar';
 import { Heading, Lead, Screen } from '../../components/Screen';
+import { itemDef } from '../../data/items';
 import { useAppState, useUser } from '../../flow/AppState';
 import { formatMonthDay, now } from '../../lib/dates';
 import { updatePlay } from '../../lib/store';
@@ -12,6 +14,18 @@ import s from './quest.module.css';
 /** まだの 称号は、はじめは 近いほうから この数だけ 出す（一度に たくさん ならべない N-06） */
 const FIRST_COUNT = 3;
 
+/** 称号と いっしょに もらえる もの（表に まだ 無い ものは 出さない） */
+function TitleItem({ id, yet = false }: { id?: string; yet?: boolean }) {
+  const item = id ? itemDef(id) : null;
+  if (!item) return null;
+  return (
+    <div className={s.rewardLine}>
+      <ItemSprite id={item.id} size={48} hidden={yet} />
+      <p>{item.name}</p>
+    </div>
+  );
+}
+
 function Got({ title, fresh }: { title: TitleState; fresh: boolean }) {
   return (
     <li className={fresh ? `${s.card} ${s.cardGold}` : s.card} data-title={title.def.id}>
@@ -20,6 +34,7 @@ function Got({ title, fresh }: { title: TitleState; fresh: boolean }) {
         {title.def.name}
       </h3>
       <p className={s.text}>{title.def.how}</p>
+      <TitleItem id={title.def.item} />
       {title.at && !fresh && <p className={s.text}>{formatMonthDay(new Date(title.at))}に もらいました</p>}
     </li>
   );
@@ -55,7 +70,13 @@ export function TitlesScreen() {
     <Screen title="称号" onBack={() => navigate('records')}>
       <Heading className={s.heading}>称号</Heading>
       <Lead className={s.lead}>
-        もらった 称号は <strong>{got.length}こ</strong> です。ずっと 消えません
+        {got.length > 0 ? (
+          <>
+            もらった 称号は <strong>{got.length}こ</strong> です。 ずっと 消えません
+          </>
+        ) : (
+          '歩いた その日に、 はじめの 称号が もらえます'
+        )}
       </Lead>
 
       {news.length > 0 && (
@@ -77,6 +98,7 @@ export function TitlesScreen() {
               <li key={t.def.id} className={s.card} data-title={t.def.id}>
                 <h3 className={s.cardTitle}>{t.def.name}</h3>
                 <p className={s.text}>{t.def.how}</p>
+                <TitleItem id={t.def.item} yet />
                 <ProgressBar value={t.value / t.target} variant="card" label={titleProgressText(t)} />
                 <p className={s.count} aria-hidden="true">
                   {titleProgressText(t)}

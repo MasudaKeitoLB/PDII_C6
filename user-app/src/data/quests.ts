@@ -55,10 +55,10 @@ export const YEARLY_QUESTS: readonly YearlyQuest[] = [
   // ---- 行事の おだい（10日〜3週間ほど） ----
   { id: 'setsubun', title: '節分の 豆まき', note: '福は うち。春の はじまりを、歩いて むかえましょう。', from: '01-28', to: '02-10', goal: { kind: 'steps', steps: 7000 }, reward: { points: EVENT_POINTS } },
   { id: 'hinamatsuri', title: 'ひなまつりの 道', note: 'ももの 花が さくころ。川上から 何か ながれてくるかも しれません。', from: '02-22', to: '03-05', goal: { kind: 'steps', steps: 7000 }, reward: { points: EVENT_POINTS } },
-  { id: 'hanami', title: 'お花見 さんぽ', note: 'さくらを 見上げて、ひと休み。だんごも わすれずに。', from: '03-25', to: '04-10', goal: { kind: 'steps', steps: 10000 }, reward: { points: EVENT_POINTS } },
-  { id: 'koinobori', title: 'こいのぼりの 空', note: '五月の 風を おなかに 入れて、こいのぼりが およいでいます。', from: '04-29', to: '05-10', goal: { kind: 'steps', steps: 8000 }, reward: { points: EVENT_POINTS } },
+  { id: 'hanami', title: 'お花見 さんぽ', note: 'さくらを 見上げて、ひと休み。だんごも わすれずに。', from: '03-25', to: '04-10', goal: { kind: 'steps', steps: 10000 }, reward: { points: EVENT_POINTS, item: 'tool-sakura' } },
+  { id: 'koinobori', title: 'こいのぼりの 空', note: '五月の 風を おなかに 入れて、こいのぼりが およいでいます。', from: '04-29', to: '05-10', goal: { kind: 'steps', steps: 8000 }, reward: { points: EVENT_POINTS, item: 'hat-shirotsume' } },
   { id: 'ajisai', title: 'あじさいの 色がわり', note: '雨に ぬれて、てまりの ような 花が 色を かえます。', from: '06-10', to: '06-30', goal: { kind: 'steps', steps: 8000 }, reward: { points: EVENT_POINTS } },
-  { id: 'tanabata', title: '七夕の ねがい糸', note: 'ささの葉に、ねがいの 糸を 1本 むすびましょう。', from: '07-01', to: '07-14', goal: { kind: 'steps', steps: 7000 }, reward: { points: EVENT_POINTS } },
+  { id: 'tanabata', title: '七夕の ねがい糸', note: 'ささの葉に、ねがいの 糸を 1本 むすびましょう。', from: '07-01', to: '07-14', goal: { kind: 'steps', steps: 7000 }, reward: { points: EVENT_POINTS, item: 'cloth-yukata' } },
   { id: 'bonodori', title: '盆おどりの 輪', note: 'たいこの 音が 聞こえます。夜風の 中を、ひと回り。', from: '08-08', to: '08-22', goal: { kind: 'steps', steps: 6000 }, reward: { points: EVENT_POINTS } },
   // 十五夜は 年に よって 9月の なかばから 10月の はじめに なるので、どの年でも 入る 期間に する
   { id: 'tsukimi', title: 'お月見の 夜', note: 'すすきが ゆれて、月の うさぎが もちを ついています。', from: '09-10', to: '10-08', goal: { kind: 'steps', steps: 15000 }, reward: { points: EVENT_POINTS } },
