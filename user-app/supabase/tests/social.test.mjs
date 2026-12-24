@@ -4,6 +4,8 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
+import { DEMO_CLUBS, demoCall, newDemo } from '../../src/lib/socialDemo.ts';
+import { parseHome } from '../../src/lib/socialParse.ts';
 import { CLUB_GOALS, CLUB_NAMES, DAMM, REPORT_REASONS, SOCIAL_RULES, THANKS, codeFrom, codeOk } from '../../src/lib/socialRules.ts';
 import { migrationSql, newToken, openDb } from './harness.mjs';
 
@@ -267,6 +269,40 @@ test('どの 返事にも、本名・誕生日・体の情報・歩数・施設�
   // 日時が 入るのは、ありがとうと 自分の 申しこみだけ（使った時刻は どこにも 出ない）
   const others = JSON.stringify(replies.map((r) => ({ ...r, thanks: null, outgoing: null })));
   assert.ok(!others.includes(lastUsed.slice(0, 10)), '日時が 入っている');
+});
+
+test('端末の中の 見本（socialDemo.ts）の 返事は、サーバーの 返事と 同じ 形', async () => {
+  const [a, b, c] = [await member(), await member(), await member()];
+  await befriend(a, b);
+  await ask(c, a);
+  await a.call('request', { p_number: codeFrom('00000000', 'friend') });
+  await b.call('thank', { p_person: await refOf(b, a), p_kind: 'arigatou' });
+  await join(a, await makeClub(b, { open: true }));
+
+  let state = newDemo();
+  const demo = (name, args = {}) => {
+    const r = demoCall(state, name, args, { at: new Date(), totalSteps: 0 });
+    state = r.state;
+    return JSON.parse(JSON.stringify(r.reply));
+  };
+  demo('number', { p_action: 'create' });
+  demo('request', { p_number: codeFrom('00000000', 'friend') });
+  demo('club_join', { p_number: DEMO_CLUBS[0].number });
+  /** 値を 種類に 置きかえた 形（一覧は はじめの 1件） */
+  const shape = (v) => {
+    if (Array.isArray(v)) return v.length > 0 ? [shape(v[0])] : [];
+    if (v !== null && typeof v === 'object') return Object.fromEntries(Object.keys(v).sort().map((k) => [k, k === 'look' ? 'look' : shape(v[k])]));
+    return typeof v;
+  };
+  const real = await a.home();
+  assert.deepEqual(shape(demo('home')), shape({ ...real, blocked: [] }));
+  // アプリ側で 読んでも 何も 捨てられない
+  const { status, ...rest } = real;
+  assert.equal(status, 'ok');
+  assert.deepEqual(parseHome(real), rest);
+  assert.deepEqual(shape(demo('clubs').clubs[0]), shape({ ...(await c.call('clubs')).clubs[0], hidden: 0 }));
+  assert.deepEqual(shape(demo('club_find', { p_number: DEMO_CLUBS[0].number })), shape(await c.call('club_find', { p_number: real.club.number })));
+  assert.deepEqual(shape(demo('number', { p_action: 'open' })), shape(await a.call('number', { p_action: 'open' })));
 });
 
 test('呼び名は 見えない文字を 取り 8文字まで、着がえは ものの id の 形だけ', async () => {
