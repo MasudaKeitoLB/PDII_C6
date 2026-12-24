@@ -26,6 +26,23 @@ import { StepCheckScreen } from './screens/check/StepCheckScreen';
 import { LoginBirthdayScreen } from './screens/login/LoginBirthdayScreen';
 import { LoginLetterScreen } from './screens/login/LoginLetterScreen';
 import { LoginNameScreen } from './screens/login/LoginNameScreen';
+import { AdminPcContentsScreen } from './screens/content/AdminPcContentsScreen';
+import { AdminPcWalkTestScreen } from './screens/content/AdminPcWalkTestScreen';
+import { CouponsScreen } from './screens/content/CouponsScreen';
+import { NoticesScreen } from './screens/content/NoticesScreen';
+import { WalkTestScreen } from './screens/content/WalkTestScreen';
+import { DressScreen } from './screens/play/DressScreen';
+import { GachaScreen } from './screens/play/GachaScreen';
+import { StampsScreen } from './screens/play/StampsScreen';
+import { TreasureScreen } from './screens/play/TreasureScreen';
+import { QuestsScreen } from './screens/quest/QuestsScreen';
+import { TitlesScreen } from './screens/quest/TitlesScreen';
+import { TutorialScreen } from './screens/quest/TutorialScreen';
+import { ZukanScreen } from './screens/quest/ZukanScreen';
+import { CommunityScreen } from './screens/social/CommunityScreen';
+import { FriendsScreen } from './screens/social/FriendsScreen';
+import { ThanksScreen } from './screens/social/ThanksScreen';
+import { TogetherScreen } from './screens/social/TogetherScreen';
 import { BirthdayScreen } from './screens/register/BirthdayScreen';
 import { HeightScreen, WeightScreen } from './screens/register/BodyScreens';
 import { GenderScreen } from './screens/register/GenderScreen';
@@ -125,6 +142,36 @@ function CurrentScreen() {
       return <ProfileNumberEditScreen field="heightCm" />;
     case 'me-profile-weight':
       return <ProfileNumberEditScreen field="weightKg" />;
+    case 'treasure':
+      return <TreasureScreen />;
+    case 'treasure-gacha':
+      return <GachaScreen />;
+    case 'treasure-dress':
+      return <DressScreen />;
+    case 'treasure-zukan':
+      return <ZukanScreen />;
+    case 'treasure-coupons':
+      return <CouponsScreen />;
+    case 'together':
+      return <TogetherScreen />;
+    case 'together-quests':
+      return <QuestsScreen />;
+    case 'together-friends':
+      return <FriendsScreen />;
+    case 'together-community':
+      return <CommunityScreen />;
+    case 'together-thanks':
+      return <ThanksScreen />;
+    case 'records-stamps':
+      return <StampsScreen />;
+    case 'records-titles':
+      return <TitlesScreen />;
+    case 'records-walktest':
+      return <WalkTestScreen />;
+    case 'me-notices':
+      return <NoticesScreen />;
+    case 'tutorial':
+      return <TutorialScreen />;
     case 'admin-login':
       return <AdminLoginScreen />;
     case 'admin-list':
@@ -137,6 +184,10 @@ function CurrentScreen() {
       return <AdminPcListScreen account={admin!} />;
     case 'admin-pc-user':
       return <AdminPcUserScreen />;
+    case 'admin-pc-contents':
+      return <AdminPcContentsScreen account={admin!} />;
+    case 'admin-pc-walktest':
+      return <AdminPcWalkTestScreen account={admin!} />;
     case 'check-steps':
       return <StepCheckScreen />;
   }

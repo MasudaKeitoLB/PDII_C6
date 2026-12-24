@@ -1,4 +1,5 @@
 import type { EnemyId } from '../data/enemies.ts';
+import type { PlayState } from './play.ts';
 
 export type Gender = 'female' | 'male' | 'unanswered';
 
@@ -124,6 +125,10 @@ export interface AppUser extends Profile {
    */
   goalChangedAt?: string | null;
   game: GameState;
+  /** サブMVPの 遊びの記録。前の版の 記録には ない（読むときは lib/play.ts の playOf を 使う） */
+  play?: PlayState;
+  /** その日の 目標歩数（日付 → 歩数）。あとで 目標を 変えても、過ぎた日の「達成」が 消えないように 残す（M-09） */
+  dayGoals?: Record<string, number>;
   registeredAt: string;
   /** デモ用のサンプルの利用者 */
   sample: boolean;

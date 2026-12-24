@@ -36,6 +36,22 @@ export type RouteId =
   | 'me-profile-nickname'
   | 'me-profile-height'
   | 'me-profile-weight'
+  // サブMVP（RDD 10章）
+  | 'treasure' // T-01 たから
+  | 'treasure-gacha' // T-02 ガチャ（S-07）
+  | 'treasure-dress' // T-03 着がえ（S-09）
+  | 'treasure-zukan' // T-04 図鑑（S-16）
+  | 'treasure-coupons' // T-05 お店の 特典（S-11）
+  | 'together' // G-01 みんな
+  | 'together-quests' // G-02 季節の おだい（S-02）
+  | 'together-friends' // G-03 ともだち（S-03）
+  | 'together-community' // G-04 いっしょに 歩く会（S-04）
+  | 'together-thanks' // G-05 ありがとう（S-05）
+  | 'records-stamps' // R-03 毎日の スタンプ（S-15）
+  | 'records-titles' // R-04 称号（S-17）
+  | 'records-walktest' // R-05 歩く力の 記録（S-13）
+  | 'me-notices' // M-07 お知らせの 設定（S-12）
+  | 'tutorial' // H-05 使い方（S-01）
   // 7 管理者画面：スマホ版
   | 'admin-login' // AM-01
   | 'admin-list' // AM-02
@@ -44,8 +60,10 @@ export type RouteId =
   | 'admin-pc-login' // AP-01
   | 'admin-pc-list' // AP-02
   | 'admin-pc-user' // AP-03
+  | 'admin-pc-contents' // AP-04 お知らせ・特典の 登録（S-14）
+  | 'admin-pc-walktest' // AP-05 歩く力の 記録の 入力（S-13）
   // 試作の確認（チーム用。利用者の画面からは 入口を出さない：N-06）
-  | 'check-steps'; // T-01 歩数の精度（N-17・15章）
+  | 'check-steps'; // C-01 歩数の精度（N-17・15章）
 
 export type RouteGroup = 'register' | 'login' | 'app' | 'admin' | 'admin-pc' | 'check';
 
@@ -87,13 +105,30 @@ export const ALL_ROUTES: RouteInfo[] = [
   { id: 'me-profile-nickname', code: 'M-06b', name: '呼び名を変える', group: 'app' },
   { id: 'me-profile-height', code: 'M-06c', name: '身長を変える', group: 'app' },
   { id: 'me-profile-weight', code: 'M-06d', name: '体重を変える', group: 'app' },
+  { id: 'treasure', code: 'T-01', name: 'たから', group: 'app' },
+  { id: 'treasure-gacha', code: 'T-02', name: 'ガチャ（S-07）', group: 'app' },
+  { id: 'treasure-dress', code: 'T-03', name: '着がえ（S-09）', group: 'app' },
+  { id: 'treasure-zukan', code: 'T-04', name: '図鑑（S-16）', group: 'app' },
+  { id: 'treasure-coupons', code: 'T-05', name: 'お店の 特典（S-11）', group: 'app' },
+  { id: 'together', code: 'G-01', name: 'みんな', group: 'app' },
+  { id: 'together-quests', code: 'G-02', name: '季節の おだい（S-02）', group: 'app' },
+  { id: 'together-friends', code: 'G-03', name: 'ともだち（S-03）', group: 'app' },
+  { id: 'together-community', code: 'G-04', name: 'いっしょに 歩く会（S-04）', group: 'app' },
+  { id: 'together-thanks', code: 'G-05', name: 'ありがとう（S-05）', group: 'app' },
+  { id: 'records-stamps', code: 'R-03', name: '毎日の スタンプ（S-15）', group: 'app' },
+  { id: 'records-titles', code: 'R-04', name: '称号（S-17）', group: 'app' },
+  { id: 'records-walktest', code: 'R-05', name: '歩く力の 記録（S-13）', group: 'app' },
+  { id: 'me-notices', code: 'M-07', name: 'お知らせの 設定（S-12）', group: 'app' },
+  { id: 'tutorial', code: 'H-05', name: '使い方（S-01）', group: 'app' },
   { id: 'admin-login', code: 'AM-01', name: '管理者ログイン（スマホ）', group: 'admin' },
   { id: 'admin-list', code: 'AM-02', name: '利用者の一覧（スマホ）', group: 'admin' },
   { id: 'admin-user', code: 'AM-03', name: '測定結果（スマホ）', group: 'admin' },
   { id: 'admin-pc-login', code: 'AP-01', name: '管理者ログイン（PC）', group: 'admin-pc' },
   { id: 'admin-pc-list', code: 'AP-02', name: '利用者の一覧（PC）', group: 'admin-pc' },
   { id: 'admin-pc-user', code: 'AP-03', name: '測定結果（PC）', group: 'admin-pc' },
-  { id: 'check-steps', code: 'T-01', name: '歩数の精度を確かめる（チーム用）', group: 'check' },
+  { id: 'admin-pc-contents', code: 'AP-04', name: 'お知らせ・特典の 登録（S-14）', group: 'admin-pc' },
+  { id: 'admin-pc-walktest', code: 'AP-05', name: '歩く力の 記録の 入力（S-13）', group: 'admin-pc' },
+  { id: 'check-steps', code: 'C-01', name: '歩数の精度を確かめる（チーム用）', group: 'check' },
 ];
 
 export function routeInfo(id: RouteId): RouteInfo {
@@ -123,12 +158,16 @@ export function loginSteps(useLoginLetter: boolean): RouteId[] {
   return ['login-name', 'login-birthday', ...(useLoginLetter ? (['login-letter'] as const) : [])];
 }
 
-/** 下のタブ（MVPは3つ・N-06）。名前は ふだんの言葉にする（9章 確認1） */
-export type TabId = 'adventure' | 'records' | 'me';
+/**
+ * 下のタブ（MVPの3つに、サブMVPの「たから」「みんな」を 足した5つ）。
+ * 名前は ふだんの言葉で 3文字まで（せまい画面の「とても大きい」文字でも 入るように）
+ */
+export type TabId = 'adventure' | 'treasure' | 'together' | 'records' | 'me';
 
 export function tabOf(route: RouteId): TabId | null {
   if (route === 'home') return 'adventure';
   if (route === 'records' || route === 'records-month') return 'records';
   if (route === 'me') return 'me';
+  if (route === 'treasure' || route === 'together') return route;
   return null;
 }

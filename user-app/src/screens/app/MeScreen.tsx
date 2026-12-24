@@ -145,6 +145,24 @@ export function MeScreen() {
           onClick={() => navigate('me-share')}
         />
         <RowButton icon={<img src={meIcon} alt="" />} label="お名前・身長・体重" onClick={() => navigate('me-profile')} />
+        <RowButton
+          icon={
+            <span className={s.textSizeIcon} aria-hidden="true">
+              知
+            </span>
+          }
+          label="お知らせ"
+          onClick={() => navigate('me-notices')}
+        />
+        <RowButton
+          icon={
+            <span className={s.textSizeIcon} aria-hidden="true">
+              ？
+            </span>
+          }
+          label="使い方を 見る"
+          onClick={() => navigate('tutorial')}
+        />
       </div>
     </Screen>
   );

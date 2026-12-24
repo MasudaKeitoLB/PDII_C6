@@ -57,3 +57,10 @@
   font-size: 17px;
   color: var(--color-sumi-soft);
 }
+
+/* スタンプ・称号・歩く力の 記録への 入口 */
+.links {
+  display: grid;
+  gap: 14px;
+  margin-top: 24px;
+}

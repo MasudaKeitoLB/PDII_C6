@@ -7,6 +7,7 @@ import { dayKey, now as currentTime } from './dates.ts';
 import { clearPending, isGameRecord, newGame, normalizeGame, startLap, walk } from './game.ts';
 import { newUuid } from './ids.ts';
 import { sameLetter } from './loginMatch.ts';
+import { playOf, type PlayState } from './play.ts';
 import { fnv1a } from './random.ts';
 import { normalizeName } from './names.ts';
 import { buildSampleUsers, gameSeed, SAMPLE_CARE_MANAGER_ID, SAMPLE_FACILITY_ID, sampleHistory } from './sampleData.ts';
@@ -293,6 +294,11 @@ export function finishAdventure(id: string): void {
 export function startNextLap(id: string): void {
   const updated = updateUser(id, (u) => ({ ...u, game: startLap(u.game) }));
   if (updated) whenConnected(() => trackGame(updated));
+}
+
+/** サブMVPの 遊びの記録を 変える（ガチャ・着がえ・スタンプ など）。変える中身は lib/play.ts の 計算で 作る */
+export function updatePlay(id: string, fn: (play: PlayState, user: AppUser) => PlayState): AppUser | null {
+  return updateUser(id, (u) => ({ ...u, play: fn(playOf(u), u) }));
 }
 
 export function setTextSize(id: string, textSize: TextSize): void {

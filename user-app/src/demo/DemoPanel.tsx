@@ -59,7 +59,10 @@ const GROUPS: { title: string; ids: RouteId[] }[] = [
   },
   { title: 'ログイン（2回目以降）', ids: ['login-name', 'login-birthday', 'login-letter'] },
   { title: 'ホームと冒険', ids: ['home', 'adventure-result', 'level-up'] },
-  { title: '記録', ids: ['records', 'records-month'] },
+  { title: 'たから（サブMVP）', ids: ['treasure', 'treasure-gacha', 'treasure-dress', 'treasure-zukan', 'treasure-coupons'] },
+  { title: 'みんな（サブMVP）', ids: ['together', 'together-quests', 'together-friends', 'together-community', 'together-thanks'] },
+  { title: '記録', ids: ['records', 'records-month', 'records-stamps', 'records-titles', 'records-walktest'] },
+  { title: '使い方と お知らせ（サブMVP）', ids: ['tutorial', 'me-notices'] },
   {
     title: 'わたし',
     ids: [

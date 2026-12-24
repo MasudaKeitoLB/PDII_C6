@@ -1,8 +1,8 @@
-/* タブの台：393×110、上に 2px の線。選択中は うす緑の台に 緑のふち（111×72） */
+/* タブの台：上に 2px の線。選択中は うす緑の台に 緑のふち。5つ ならべる（せまい画面で 1つ 72px） */
 .bar {
   flex: none;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   padding: 6px 0 max(6px, calc(var(--safe-bottom) - 2px));
   border-top: 2px solid var(--color-sumi);
   background: var(--color-white);
