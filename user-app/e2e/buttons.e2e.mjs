@@ -1642,6 +1642,23 @@ await test('57 短い スマホの 画面でも、ホームの「あと ○歩�
   }
 });
 
+await test('58 アイコンから開いた直後（URL に # が ない）でも、歩いて 止まると 成果が 出る。もどっても ログイン前の 画面に ならない', async () => {
+  await reset();
+  await enterSample();
+  // ホーム画面の アイコンから 開いた ときと 同じ、# の ない URL で 開きなおす
+  await page.goto('about:blank');
+  await page.goto(BASE);
+  await page.getByLabel('今日の歩数').waitFor({ state: 'visible' });
+  assert((await hash()) === '', '# が ついている');
+  await walkMotion(8);
+  await visible(dialog('歩きスマホ防止'), '歩きスマホ防止の画面');
+  await waitHash('adventure-result');
+  await finishResult();
+  await page.evaluate(() => history.go(-(history.length - 2)));
+  await page.waitForFunction(() => location.hash === '');
+  await page.getByLabel('今日の歩数').waitFor({ state: 'visible' });
+});
+
 // ---- まとめ ----
 await test('27 画面のエラー・警告が出ていない', async () => {
   const filtered = problems.filter((p) => !/favicon\.ico|fonts\.(googleapis|gstatic)/i.test(p));
