@@ -1,6 +1,8 @@
 // 配置の検査：全画面を 393×852（PC版は 1440×1024）で開き、
 // 左右の余白が そろっていない箱・画面からはみ出す箱を一覧にして、スクリーンショットを残す。
 // 使い方：開発サーバーを起動したまま `node e2e/layout-audit.mjs [出力フォルダ]`（ONLY=home,me で しぼる）
+// STRICT=1 を つけると、画面や箱からの はみ出し・スクロールバーが 1つでも あれば 失敗で 終わる（CI 用）。
+// 箱の中の 左右の差（asym-box）は、進み具合の棒や 検索の欄のように わざと そろえない所も 拾うので、一覧に 出すだけにする
 
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright-core';
@@ -8,6 +10,7 @@ import { chromium } from 'playwright-core';
 const BASE = process.env.BASE || 'http://localhost:5173/';
 const OUT = process.argv[2] || 'layout-audit';
 const ONLY = process.env.ONLY ? process.env.ONLY.split(',') : null;
+const STRICT = process.env.STRICT === '1';
 mkdirSync(OUT, { recursive: true });
 
 // ふだんの Windows の Chrome と同じく、スクロールバーが幅をとる状態で調べる（Playwright は 既定で かくす）
@@ -47,6 +50,7 @@ for (const r of ['admin-login', 'admin-pc-login']) CASES.push([`guest-${r}`, `s.
 for (const r of ['admin-list', 'admin-user']) CASES.push([`cm-${r}`, SAMPLE + ADMIN('cm-sato-0412'), r]);
 for (const r of ['admin-pc-list', 'admin-pc-user']) CASES.push([`staff-${r}`, SAMPLE + ADMIN('temari-tamura01'), r]);
 
+let broken = 0;
 for (const [name, prep, route] of CASES) {
   if (ONLY && !ONLY.some((o) => name.includes(o))) continue;
   await go('start');
@@ -113,5 +117,8 @@ for (const [name, prep, route] of CASES) {
   });
   console.log(`## ${name} (${route})${found.length ? '' : '  -- ok'}`);
   for (const x of found) console.log('   ', JSON.stringify(x));
+  broken += found.filter((x) => x.kind !== 'asym-box').length;
 }
 await browser.close();
+console.log(`\n配置の崩れ：${broken} 件`);
+if (STRICT && broken > 0) process.exit(1);
