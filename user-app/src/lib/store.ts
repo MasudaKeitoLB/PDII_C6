@@ -7,6 +7,7 @@ import { dayKey, now as currentTime } from './dates';
 import { clearPending, isGameRecord, newGame, normalizeGame, startLap, walk } from './game';
 import { newUuid } from './ids';
 import { fnv1a } from './random';
+import { normalizeName } from './names';
 import { buildSampleUsers, gameSeed, SAMPLE_CARE_MANAGER_ID, SAMPLE_FACILITY_ID, sampleHistory } from './sampleData';
 import { serverConfig } from './serverConfig';
 import { readJson, removeKey, writeJson } from './storage';
@@ -31,11 +32,6 @@ export interface StoreData {
 
 const listeners = new Set<() => void>();
 let state: StoreData = load();
-
-/** 全角・半角のちがいと 姓と名のあいだの空白を そろえる（U-01「あけても あけなくても 大丈夫」） */
-export function normalizeName(name: string): string {
-  return name.normalize('NFKC').replace(/\s+/g, '');
-}
 
 function isAppUser(value: unknown): value is AppUser {
   if (typeof value !== 'object' || value === null) return false;

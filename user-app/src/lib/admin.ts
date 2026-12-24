@@ -5,9 +5,9 @@ import { ADMIN_ENTRY_CODE, isAdminEntryCode } from './adminServer';
 import { addDays, ageOn, dayKey, lastDays, startOfDay } from './dates';
 import { caloriesKcal, distanceKm } from './health';
 import { OTHER_CARE_MANAGER_ID, SAMPLE_CARE_MANAGER_ID, SAMPLE_FACILITY_ID } from './sampleData';
-import { normalizeName } from './store';
 import type { AdminAccount, AppUser } from './types';
 
+export { matchesName } from './names';
 export { ADMIN_ENTRY_CODE, isAdminEntryCode };
 
 /** 運営者が発行した アカウント（デモ用。パスワードは確認用パネルに出す） */
@@ -136,16 +136,6 @@ export const careLevelLabel = (user: AppUser) => user.careLevel ?? 'なし';
 /** 年齢・介護レベル の表示 */
 export function ageAndCare(s: UserSummary): string {
   return `${s.age}歳・${careLevelLabel(s.user)}`;
-}
-
-/** カタカナを ひらがなに そろえる（「ヤマダ」でも「やまだ」でも さがせる） */
-const toHiragana = (text: string) => text.replace(/[ァ-ヶ]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0x60));
-
-/** 名前でさがす（AP-02）。漢字・ひらがな・カタカナのどれでも、空白は気にしない */
-export function matchesName(user: AppUser, query: string): boolean {
-  const q = toHiragana(normalizeName(query));
-  if (q === '') return true;
-  return normalizeName(user.name).includes(q) || (user.kana !== null && toHiragana(normalizeName(user.kana)).includes(q));
 }
 
 export interface DayRecord {
