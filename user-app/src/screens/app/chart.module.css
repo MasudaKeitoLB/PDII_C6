@@ -14,9 +14,12 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  /* 文字が 大きくて 1行に 入らないときは「目標を達成した日」を 次の行へ */
+  flex-wrap: wrap;
+  gap: 4px 8px;
 }
 .title {
+  white-space: nowrap;
   font-size: var(--fs-label);
   line-height: 1.2;
   font-weight: 700;
@@ -25,7 +28,7 @@
   display: flex;
   align-items: center;
   gap: 1px;
-  font-size: 16px;
+  font-size: var(--fs-badge);
   font-weight: 700;
   color: var(--color-sumi-soft);
   white-space: nowrap;
@@ -36,7 +39,7 @@
   align-items: center;
   gap: 8px;
   margin-top: 11.5px;
-  font-size: 15px;
+  font-size: var(--fs-axis);
   line-height: 1.2;
   font-weight: 700;
   color: var(--color-vermilion);
@@ -139,13 +142,13 @@
 /* 月の目盛りは 細い棒の上にのらないよう、文字を はみ出して出す */
 .dateLabel {
   overflow: visible;
-  font-size: 15px;
+  font-size: var(--fs-axis);
   line-height: 1.2;
   color: var(--color-sumi-soft);
   white-space: nowrap;
 }
 .monthLabel {
   margin-top: 3px;
-  font-size: 14px;
+  font-size: calc(var(--fs-axis) - 1px);
   color: var(--color-sumi-soft);
 }

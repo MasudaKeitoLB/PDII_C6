@@ -72,7 +72,7 @@
 .leadSmall {
   margin-top: 20px;
   font-size: var(--fs-note);
-  line-height: 27px;
+  line-height: 1.5;
   color: var(--color-sumi-soft);
 }
 

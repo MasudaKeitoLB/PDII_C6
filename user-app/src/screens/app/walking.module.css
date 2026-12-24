@@ -38,11 +38,11 @@
   justify-content: center;
   gap: 15px;
   min-width: 192px;
-  height: 44px;
+  min-height: 44px;
   padding: 0 22px 0 14px;
   border-radius: 22px;
   background: var(--color-navy-2);
-  font-size: 19px;
+  font-size: var(--fs-sub);
   font-weight: 700;
 }
 
@@ -55,8 +55,8 @@
 
 .sub {
   margin-top: 38px;
-  font-size: 22px;
-  line-height: 34px;
+  font-size: var(--fs-lead);
+  line-height: 1.545;
   color: var(--color-navy-sub);
 }
 
@@ -69,7 +69,7 @@
   padding: 8px 12px 10px;
   border-radius: var(--radius-card);
   background: var(--color-navy-2);
-  font-size: 19px;
+  font-size: var(--fs-sub);
   line-height: 1.35;
   font-weight: 700;
 }
@@ -112,12 +112,12 @@
 .holdText {
   position: relative;
   grid-area: 1 / 1;
-  font-size: 18px;
+  font-size: var(--fs-note);
   line-height: 1.35;
 }
 .holdText small {
   display: block;
-  font-size: 17px;
+  font-size: var(--fs-note-sm);
 }
 .holdText[data-shown='false'] {
   visibility: hidden;
@@ -155,5 +155,33 @@
     margin-block: 10px 12px;
     font-size: 20px;
     line-height: 30px;
+  }
+}
+
+/* 文字が とても大きい × 短い画面：絵を 小さくして 文字と ボタンを 先に 見せる（H-01b と 同じ 考え） */
+@media (max-height: 720px) {
+  :root[data-text-size='xlarge'] [data-screen='phone'] .lock {
+    padding-top: calc(var(--safe-top) + 10px);
+    padding-bottom: calc(var(--safe-bottom) + 10px);
+  }
+  :root[data-text-size='xlarge'] [data-screen='phone'] .lock > [data-walk-scene] {
+    margin-top: calc(12px - 66px);
+    clip-path: inset(66px 0 0);
+  }
+  :root[data-text-size='xlarge'] [data-screen='phone'] .headline {
+    margin-top: 16px;
+    line-height: 44px;
+  }
+  :root[data-text-size='xlarge'] [data-screen='phone'] .sub {
+    margin-block: 10px;
+    line-height: 1.4;
+  }
+  :root[data-text-size='xlarge'] [data-screen='phone'] .hold {
+    margin-top: 8px;
+  }
+}
+@media (max-height: 630px) {
+  :root[data-text-size='xlarge'] [data-screen='phone'] .lock > [data-walk-scene] {
+    display: none;
   }
 }

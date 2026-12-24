@@ -4,7 +4,8 @@ import { DeviceFrame, PcFrame } from './demo/DeviceFrame';
 import { useAppState } from './flow/AppState';
 import { routeInfo, type RouteId } from './flow/routes';
 import { usePreferences } from './flow/usePreferences';
-import { useWideLayout } from './flow/useWideLayout';
+import { DEMO_BUILD, useWideLayout } from './flow/useWideLayout';
+import { getLastTextSize, setLastTextSize } from './lib/lastTextSize';
 import { armAudio } from './lib/sound';
 import { AdminListScreen } from './screens/admin/AdminListScreen';
 import { AdminLoginScreen } from './screens/admin/AdminLoginScreen';
@@ -170,7 +171,7 @@ function ScreenStack({ locked }: { locked: boolean }) {
  * 確認パネル（デモ用のボタン・管理者画面へのリンク）は 開発・動作テスト・デモのときだけ出す。
  * 公開用のビルド（vite build の production）では 出さない（だれでも 開いて 使うため）
  */
-const SHOW_DEMO_PANEL = import.meta.env.MODE !== 'production';
+const SHOW_DEMO_PANEL = DEMO_BUILD;
 
 export function App() {
   const { route, user, walk } = useAppState();
@@ -195,8 +196,11 @@ export function App() {
   }, [reduceMotion]);
 
   useEffect(() => {
-    // 文字の大きさ（M-02）は 利用者アプリの画面だけに使う
-    const size = info.group === 'app' && textSize ? textSize : 'normal';
+    // 文字の大きさ（M-02）は 利用者の画面だけに使う（管理者・チーム用の画面は ふつう）。
+    // ログインしていない間は、この端末で さいごに 使った 大きさにする
+    if (textSize) setLastTextSize(textSize);
+    const forUser = info.group === 'app' || info.group === 'register' || info.group === 'login';
+    const size = forUser ? (textSize ?? getLastTextSize()) : 'normal';
     if (size === 'normal') delete document.documentElement.dataset.textSize;
     else document.documentElement.dataset.textSize = size;
   }, [info.group, textSize]);
@@ -206,9 +210,10 @@ export function App() {
     document.documentElement.style.setProperty('--page-bg', wide ? 'var(--color-desk)' : edge);
   }, [route, wide, locked]);
 
-  if (!wide) {
+  // 公開用では、タブレットや パソコンでも デモの スマホの枠（にせの 時計つき）を 使わず、まん中に そのまま 出す（M-06）
+  if (!wide || !DEMO_BUILD) {
     return (
-      <main className={pc ? styles.pcPage : styles.phone} data-screen={pc ? undefined : 'phone'}>
+      <main className={pc ? styles.pcPage : wide ? `${styles.phone} ${styles.tablet}` : styles.phone} data-screen={pc ? undefined : 'phone'}>
         <ScreenStack locked={locked} />
       </main>
     );

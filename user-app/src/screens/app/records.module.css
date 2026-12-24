@@ -25,6 +25,7 @@
 .row {
   display: flex;
   align-items: flex-start;
+  flex-wrap: wrap;
   min-height: 39px;
 }
 .row + .row {
@@ -40,20 +41,23 @@
   margin-top: 1px;
 }
 .label {
-  flex: 1;
+  /* 値と いっしょに 1行に 入らないときは、値が 次の行の 右へ 下がる */
+  flex: 1 0 auto;
   margin: 4px 0 0 13.5px;
-  font-size: 19px;
-  line-height: 19px;
+  font-size: var(--fs-sub);
+  line-height: 1;
   color: var(--color-sumi-soft);
 }
 .value {
-  font-size: 24px;
-  line-height: 24px;
+  margin-left: auto;
+  padding-bottom: 6px;
+  font-size: var(--fs-stat);
+  line-height: 1;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   white-space: pre;
 }
 .value small {
-  font-size: 17px;
+  font-size: var(--fs-note-sm);
   color: var(--color-sumi-soft);
 }

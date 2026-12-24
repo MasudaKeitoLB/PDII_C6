@@ -29,6 +29,14 @@
   font-weight: 700;
   color: var(--color-white);
 }
+:root[data-text-size="large"] .pointLabel {
+  top: 7px;
+  font-size: 16px;
+}
+:root[data-text-size="xlarge"] .pointLabel {
+  top: 6px;
+  font-size: 17px;
+}
 
 /* いまいるエリアの名前：左上に 小さく（ポイントのまど x228〜 に かからない はば） */
 .placeName,
@@ -121,11 +129,12 @@
   position: absolute;
   left: 21px;
   top: var(--name-top);
-  max-width: 190px;
+  max-width: 205px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: var(--name-fs);
+  /* 長い 呼び名は「…」で 切らず、はばに おさまる 大きさに する（--name-len は 文字の数） */
+  font-size: min(var(--name-fs), calc(200px / var(--name-len, 1)));
   line-height: 1;
   font-weight: 700;
   color: var(--color-white);

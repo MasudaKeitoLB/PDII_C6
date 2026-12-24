@@ -136,7 +136,7 @@
 }
 .messageSub {
   margin-top: 10.4px;
-  font-size: 19px;
-  line-height: 28px;
+  font-size: var(--fs-sub);
+  line-height: 1.474;
   color: var(--color-navy-sub);
 }

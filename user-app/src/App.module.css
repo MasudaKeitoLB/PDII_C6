@@ -5,6 +5,14 @@
   min-height: 560px;
 }
 
+/* 公開用を タブレットや パソコンで開いたとき：読みやすい はばで まん中に出す */
+.tablet {
+  max-width: 480px;
+  margin-inline: auto;
+  overflow: hidden;
+  box-shadow: 0 0 0 2px var(--color-line);
+}
+
 /* 管理者画面 PC版を そのまま開いたとき */
 .pcPage {
   position: relative;

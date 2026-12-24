@@ -6,7 +6,7 @@
 
 .label {
   font-size: var(--fs-label);
-  line-height: 24px;
+  line-height: 1.2;
   font-weight: 700;
 }
 
@@ -38,13 +38,14 @@
 }
 
 .value small {
-  font-size: 19px;
+  display: inline-block;
+  font-size: var(--fs-sub);
   font-weight: 700;
   color: var(--color-sumi-soft);
 }
 
 .placeholder {
-  font-size: 22px;
+  font-size: var(--fs-lead);
   font-weight: 400;
   line-height: 1.2;
   color: var(--color-hint);

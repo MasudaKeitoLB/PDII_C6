@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { homeFit, type HomeFit } from '../lib/homeFit';
 import type { TextSize } from '../lib/types';
-import { useWideLayout } from './useWideLayout';
+import { DEMO_BUILD, TABLET_WIDTH, useWideLayout } from './useWideLayout';
 
 /** ホームの 場面を どこまで つめるか。パソコンの スマホの枠（393×852）の中では つめない */
 export function useHomeFit(textSize: TextSize): HomeFit {
@@ -13,5 +13,6 @@ export function useHomeFit(textSize: TextSize): HomeFit {
     window.addEventListener('resize', update);
     return () => window.removeEventListener('resize', update);
   }, []);
-  return wide ? 'full' : homeFit(size.width, size.height, textSize);
+  if (wide && DEMO_BUILD) return 'full';
+  return homeFit(wide ? Math.min(size.width, TABLET_WIDTH) : size.width, size.height, textSize);
 }

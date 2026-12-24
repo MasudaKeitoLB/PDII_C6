@@ -17,10 +17,19 @@
   height: 34px;
 }
 
-.label {
+/* 1行に 入らないとき（文字が とても大きい・長い お名前）は、値が 次の行の 右へ 下がる */
+.texts {
   flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 8px;
   min-width: 0;
   margin-left: 12px;
+}
+
+.label {
+  min-width: 0;
   padding-bottom: 2px;
   font-size: var(--fs-item-title);
   line-height: 1.3;
@@ -28,13 +37,16 @@
 }
 
 .value {
-  flex: none;
-  margin-left: 8px;
+  min-width: 0;
+  margin-left: auto;
   padding-bottom: 2px;
-  font-size: 20px;
+  font-size: var(--fs-value);
+  line-height: 1.3;
+  text-align: right;
   font-weight: 700;
   color: var(--color-green);
-  white-space: nowrap;
+  /* 長い お名前などは 折り返す（5,000歩 の ような 短い値は 折れない） */
+  overflow-wrap: anywhere;
 }
 
 .chevron {

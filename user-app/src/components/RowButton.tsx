@@ -28,8 +28,10 @@ export function RowButton({ icon, label, value, onClick, pressed }: RowButtonPro
       aria-pressed={pressed}
     >
       <span className={styles.icon}>{icon}</span>
-      <span className={styles.label}>{label}</span>
-      {value && <span className={styles.value}>{value}</span>}
+      <span className={styles.texts}>
+        <span className={styles.label}>{label}</span>
+        {value && <span className={styles.value}>{value}</span>}
+      </span>
       <Chevron className={styles.chevron} />
     </button>
   );
