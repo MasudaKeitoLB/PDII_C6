@@ -17,6 +17,8 @@ import { useReducedMotion, useSkipOnTouch } from '../../flow/usePreferences';
 import { battlePlan, listDelay, pointsAt } from '../../lib/battle';
 import { ENEMY_NAMES, resultNotes } from '../../lib/game';
 import { formatSteps } from '../../lib/health';
+import { dressedHero } from '../../lib/heroLook';
+import { playOf } from '../../lib/play';
 import { playSound, playSounds } from '../../lib/sound';
 import { finishAdventure } from '../../lib/store';
 import { BattleOverlay, BattleScene } from './BattleScene';
@@ -121,7 +123,7 @@ export function AdventureResultScreen() {
           {plan && <BattleScene plan={plan} t={t} instant={instant} />}
           {!plan && (
             <Place x={156.5} y={120}>
-              <img src={heroStand} alt="" />
+              <img src={dressedHero('stand', playOf(user).look) ?? heroStand} alt="" />
             </Place>
           )}
         </FitScene>

@@ -1,0 +1,24 @@
+name: ぱくぱくがい
+palette:
+k #1E1B18 りんかく・目
+e #EAD9A0 貝
+E #C9A54E 貝の かげ
+T #9A6A3A すじ
+p #F2A7B8 口の 中
+grid:
+.....kkkkkk.....
+...kkeTeeTekk...
+..keTeeTTeeTek..
+.keTeeeTTeeeTek.
+.kTeeeTeeTeeeTk.
+keTeeeTeeTeeeTEk
+kETeeTeeeeTeeTEk
+kkkkkkkkkkkkkkkk
+.kppppppppppppk.
+.kppkkppppkkppk.
+.kppkkppppkkppk.
+kkkkkkkkkkkkkkkk
+kETeeTeeeeTeeTEk
+.kETeeTeeTeeTEk.
+..kkEETEETEEkk..
+....kkkkkkkk....

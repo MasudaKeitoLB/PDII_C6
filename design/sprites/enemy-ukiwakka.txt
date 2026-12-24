@@ -1,0 +1,24 @@
+name: うきわっか
+palette:
+k #1E1B18 りんかく・目
+r #D9482B しまの 朱
+R #A63D2F 朱の かげ
+w #FFFFFF しまの 白
+v #C3D0E0 白の かげ
+grid:
+.....kkkkkk.....
+...kkwwwwwwkk...
+..kkrwkwwkwrkk..
+.kkrrwkwwkwrrkk.
+.krrrrwwwwrrrrk.
+krrrrrkkkkrrrrrk
+krrrrk....krrrrk
+krrrrk....krrrRk
+kwwwwk....kwwvvk
+kwwwwk....kwvvvk
+kwwwwwkkkkwvvvvk
+.kwwwwrrrrvvvvk.
+.kkwwrrrrRRvvkk.
+..kkwrrrRRRvkk..
+...kkrrRRRRkk...
+.....kkkkkk.....

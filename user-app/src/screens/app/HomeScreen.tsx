@@ -24,6 +24,8 @@ import { enemySprite } from '../../data/enemySprites';
 import { stagePlaceAt } from '../../data/stages';
 import { ENEMY_NAMES, bossAt, enemyDef, levelProgress, nextEnemyHp, placeName, stepsToNextLevel, upcomingEnemy } from '../../lib/game';
 import { formatSteps } from '../../lib/health';
+import { dressedHero } from '../../lib/heroLook';
+import { playOf } from '../../lib/play';
 import { SCENE_WIDTH, SKY_CROP, homeSceneHeight, numberEm } from '../../lib/homeFit';
 import type { EnemyId } from '../../lib/types';
 import s from './app.module.css';
@@ -150,7 +152,7 @@ export function HomeScreen() {
             )}
           </Place>
           <Place x={67} y={170 + shift}>
-            <img src={hero} alt="" data-hero />
+            <img src={dressedHero('stand', playOf(user).look) ?? hero} alt="" data-hero />
           </Place>
           {/* 次の敵は その敵の 動きの型で 小さく 動く（画面は ゆらさない。動きを へらすときは 止まる） */}
           <Place x={enemyX} y={enemyFootY - enemyHeight}>

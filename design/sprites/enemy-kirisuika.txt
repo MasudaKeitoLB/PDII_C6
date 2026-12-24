@@ -1,0 +1,25 @@
+name: きりすいか
+palette:
+k #1E1B18 りんかく・目・たね
+r #D9482B 実
+R #A63D2F 実の かげ
+l #F2998A ひかり
+w #FFFFFF 皮の 白
+g #3E9A63 皮
+grid:
+................
+................
+kkkkkkkkkkkkkkkk
+kgwrlrrrrrrrrwgk
+kgwllrrrrrrrRwgk
+kgwrrkkrrkkrRwgk
+.kgwrkkrrkkrwgk.
+.kgwrrrrrrrRwgk.
+.kgwrkrrkrrkwgk.
+..kgwrrrrrRwgk..
+..kggwrrrRwggk..
+...kggwwwwggk...
+....kkggggkk....
+......kkkk......
+................
+................
