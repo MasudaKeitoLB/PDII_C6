@@ -75,6 +75,10 @@ export interface PendingAdventure {
   clearedAreas: number[];
   /** 今回 会えたレア */
   rares: EnemyId[];
+  /** 今回 はじめて 手に入れた 落としもの（PlayState.gains の id）（S-08）。無ければ 項目ごと 無い */
+  drops?: string[];
+  /** 今回 たまった スタンプの 数（S-15）。無ければ 項目ごと 無い */
+  stamps?: number;
 }
 
 /**

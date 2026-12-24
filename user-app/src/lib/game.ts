@@ -421,6 +421,8 @@ function normalizePending(raw: unknown, level: number, fromLevel: number | null,
     ? p.clearedAreas.filter((a): a is number => Number.isInteger(a) && a >= 1 && a <= AREAS.length)
     : [];
   const steps = count(p.steps);
+  const drops = Array.isArray(p.drops) ? p.drops.filter((id): id is string => typeof id === 'string') : [];
+  const stamps = count(p.stamps);
   return {
     steps,
     enemies,
@@ -434,6 +436,8 @@ function normalizePending(raw: unknown, level: number, fromLevel: number | null,
     fromPos: typeof p.fromPos === 'number' && Number.isFinite(p.fromPos) && p.fromPos >= 0 ? Math.floor(p.fromPos) : Math.max(0, pos - steps),
     clearedAreas: [...new Set(cleared)],
     rares,
+    ...(drops.length > 0 && { drops }),
+    ...(stamps > 0 && { stamps }),
   };
 }
 
