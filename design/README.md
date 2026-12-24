@@ -9,7 +9,7 @@
 | `sprites/enemy-<id>.txt` | 絵のもと（1体 1ファイル）。文字の マス目と 色の 表 |
 | `build-sprites.mjs` | 絵のもと → `user-app/src/assets/sprite/enemy-<id>.svg` |
 | `contact.mjs` | 一覧の 画像（コンタクトシート）→ `contact/<エリア>.png` |
-| `contact/area1.png` | エリア1の 14体の 一覧（白い 背景と 場面の 色、実際の 大きさと 3倍） |
+| `contact/area1.png`〜`area4.png` | エリアごとの 14体の 一覧（白い 背景と 場面の 色、実際の 大きさと 3倍） |
 
 ## 絵のもとの 書き方
 

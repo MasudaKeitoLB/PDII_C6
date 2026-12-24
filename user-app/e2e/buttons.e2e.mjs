@@ -721,16 +721,16 @@ await test('40 エリア1をこえると、こえたことの行が出て、ホ�
   assert(area === 2, `ホームの敵が ${enemy}（エリア${area}）`);
 });
 
-// エリア4（うみかぜの浜）の敵は まだ絵が無い。絵ができたら、まだ絵の無い エリアに うつす
-await test('41 絵の無い敵（エリア4以降）が出ても、代わりの絵が出て、コンソールのエラーが 0件', async () => {
+// エリア5（みのりの里山）の敵は まだ絵が無い。絵ができたら、まだ絵の無い エリアに うつす
+await test('41 絵の無い敵（エリア5以降）が出ても、代わりの絵が出て、コンソールのエラーが 0件', async () => {
   const before = problems.length;
   await reset();
   await enterSample();
-  // 450,000歩：エリア4の道の中。750歩の区切りに ちょうど合うので、このあと 2,345歩で 3体に会う
-  await walkInStore(450000 - YAMADA_START);
+  // 580,000歩：エリア5の道の中（エリア4の 450,000歩と 同じ 道のり）。750歩の区切りに ちょうど合うので、このあと 2,345歩で 3体に会う
+  await walkInStore(580000 - YAMADA_START);
   await go('records');
   await go('home');
-  await visible(page.getByLabel('いまいる所：うみかぜの浜'), 'エリア4の名前');
+  await visible(page.getByLabel('いまいる所：みのりの里山'), 'エリア5の名前');
   await visible(page.locator('[data-frame] svg[data-placeholder]'), 'ホームの 代わりの絵');
   await page.getByRole('button', { name: /^2,345歩 歩いて 止まったことにする/ }).click();
   await waitHash('adventure-result');

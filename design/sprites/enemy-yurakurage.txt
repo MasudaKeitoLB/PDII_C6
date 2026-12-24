@@ -1,0 +1,23 @@
+name: ゆらくらげ
+palette:
+k #1E1B18 りんかく・目
+b #8FD0F2 かさ
+B #4FA3E3 かげ・足
+w #FFFFFF 四つ葉もよう
+grid:
+....kkkkkkkk....
+..kkbbbbbbbbkk..
+.kbbbbwbbwbbbBk.
+.kbbbwbwwbwbbBk.
+kbbbbbwbbwbbbbBk
+kbbbbwbwwbwbbbBk
+kbbbbbwbbwbbbbBk
+kbbkkbbbbbbkkbBk
+kbbkkbbbbbbkkBBk
+kBbbbbbbbbbbBBBk
+kkkkkkkkkkkkkkkk
+..BB.BB..BB.BB..
+.BB..BB..BB..BB.
+.BB.BB....BB.BB.
+..BB.BB..BB.BB..
+..B...B..B...B..
