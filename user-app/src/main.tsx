@@ -5,6 +5,8 @@ import { AppStateProvider } from './flow/AppState';
 import { serverConfig } from './lib/serverConfig';
 import { ensureSampleData } from './lib/store';
 import { startSync } from './lib/sync';
+import { registerServiceWorker } from './pwa';
+import './styles/fonts';
 import './styles/global.css';
 
 // サンプルの利用者（管理者画面の12人）を 今日の日付で用意する
@@ -17,6 +19,9 @@ document.documentElement.lang = 'ja';
 document.addEventListener('touchstart', () => {}, { passive: true });
 
 const root = document.getElementById('root')!;
+
+// 公開用のビルドだけ、通信できない所でも 開けるように アプリを 端末に 貯める（開発・動作テスト・デモでは 使わない）
+if (import.meta.env.PROD && import.meta.env.MODE === 'production') registerServiceWorker();
 
 if (serverConfig.status === 'invalid') {
   // 接続の値が まちがっているときは、記録が サーバーに 届かないまま 使われてしまわないよう アプリを ひらかない
