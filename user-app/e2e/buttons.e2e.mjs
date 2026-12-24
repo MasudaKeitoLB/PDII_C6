@@ -1898,6 +1898,26 @@ await test('66 歩数の精度の 記録に こわれた 行が 混じってい�
   await btn('記録を消す').click();
 });
 
+await test('67 40文字の お名前が、登録・変更・ログインの どこでも 途中で 切れない（L-02）', async () => {
+  const long = 'アレクサンドラ・マリア・フェルナンデス 山田 花子 エリザベス・ローズ・スミス';
+  assert(long.length > 20 && long.length <= 40, `見本が ${long.length}文字`);
+  const typed = async (id, route) => {
+    await go(route);
+    const field = page.locator(`#${id}`);
+    await field.fill('');
+    await field.pressSequentially(long);
+    return field.inputValue();
+  };
+  await reset();
+  assert((await typed('register-name', 'register-name')) === long, '登録で 切れた');
+  assert((await typed('login-name', 'login-name')) === long, 'ログインで 切れた');
+  await enterSample();
+  assert((await typed('me-name', 'me-profile-name')) === long, '変更で 切れた');
+  await btn('このお名前にする').click();
+  await waitHash('me-profile');
+  await visible(page.getByText(long), '長い お名前の 行');
+});
+
 // ---- まとめ ----
 await test('27 画面のエラー・警告が出ていない', async () => {
   const filtered = problems.filter((p) => !/favicon\.ico|fonts\.(googleapis|gstatic)/i.test(p));

@@ -1,12 +1,9 @@
 import stepsIcon from '../assets/icon/steps.svg';
 import { formatSteps, walkingMinutes } from '../lib/health';
+import { GOAL_MAX, GOAL_MIN, GOAL_STEP } from '../lib/limits';
 import { IconItem, InfoCard } from './InfoCard';
 import pressable from './pressable.module.css';
 import styles from './GoalPicker.module.css';
-
-export const GOAL_STEP = 500; // 500歩ずつ変えられる（U-07 注記）
-export const GOAL_MIN = 1000;
-export const GOAL_MAX = 20000;
 
 /** 歩数を「およそ50分の散歩」のように 時間に言いかえる（提案） */
 export function walkingTimeLabel(steps: number): string {
