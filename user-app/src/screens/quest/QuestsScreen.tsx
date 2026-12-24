@@ -30,8 +30,7 @@ function QuestCard({ quest, onClaim }: { quest: Quest; onClaim: (q: Quest) => vo
   const { value, target, done } = questProgress(quest, user.days);
   const got = quest.id in playOf(user).quests;
   const unit = quest.goal.kind === 'days' ? '日' : '歩';
-  const what = quest.goal.kind === 'days' ? '歩いた日' : '合わせて';
-  const now = `${what} ${formatSteps(value)}${unit}`;
+  const now = `${formatSteps(value)}${unit}`;
   return (
     <li className={done && !got ? `${s.card} ${s.cardGold}` : s.card} data-quest={quest.id}>
       <div>

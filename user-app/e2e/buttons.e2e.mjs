@@ -1752,7 +1752,7 @@ await test('73 季節の おだい：達成した ごほうびを 自分で 受�
   await visible(page.getByRole('navigation').locator('button', { hasText: 'みんな' }).locator('[data-news-mark]'), 'みんなの しるし');
   await go('together-quests');
   const quest = page.locator('[data-quest="e2e-op"]');
-  await visible(quest.getByText('いま 合わせて 600歩'), 'いまの 歩数');
+  await visible(quest.getByText('いま 600歩'), 'いまの 歩数');
   const before = (await playState()).balance;
   await btn('商店街の 日の ごほうびを 受け取る').evaluate((b) => {
     b.click();
