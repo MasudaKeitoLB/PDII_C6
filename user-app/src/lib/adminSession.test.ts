@@ -99,3 +99,28 @@ test('保存が 使えない ブラウザでも、開いている間は 使え�
     assert.equal((await openPage()).getServerAdmin(), null, broken);
   }
 });
+
+test('担当の一覧・担当などの 変更：形の おかしい 担当は のぞき、断られた わけを 返す（H-01）', async () => {
+  const page = await openPage();
+  const meta = { careManagerId: null, careLevel: '要支援2', kana: 'やまだ はなこ' };
+  assert.deepEqual(await page.fetchCareManagers(), { status: 'invalid_token' });
+  assert.deepEqual(await page.updateAdminUserMeta('u1', meta), { status: 'invalid_token' });
+
+  await page.loginAdminOnServer(ACCOUNT.id, 'long-enough-pass');
+  const sent: Record<string, unknown>[] = [];
+  const reply = g.fetch as (url: string) => Promise<Response>;
+  g.fetch = async (url: string, init: { body: string }) => {
+    sent.push(JSON.parse(init.body));
+    return reply(url);
+  };
+  replies.hoho_admin_list_care_managers = { status: 'ok', careManagers: [{ id: 'cm-1', name: '佐藤 恵子', organization: 'x' }, { id: 'cm-2' }, null] };
+  assert.deepEqual(await page.fetchCareManagers(), { status: 'ok', careManagers: [{ id: 'cm-1', name: '佐藤 恵子' }] });
+  replies.hoho_admin_update_user_meta = { status: 'ok' };
+  assert.deepEqual(await page.updateAdminUserMeta('u1', meta), { status: 'ok' });
+  assert.deepEqual(sent.at(-1), { p_token: TOKEN, p_user_id: 'u1', p_care_manager_id: null, p_care_level: '要支援2', p_kana: 'やまだ はなこ' });
+  for (const [status, expected] of [['forbidden', 'forbidden'], ['invalid', 'invalid'], ['なにか', 'offline'], ['invalid_token', 'invalid_token']]) {
+    replies.hoho_admin_update_user_meta = { status };
+    assert.equal((await page.updateAdminUserMeta('u1', meta)).status, expected);
+  }
+  assert.equal(page.getServerAdmin(), null);
+});

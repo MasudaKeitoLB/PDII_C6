@@ -250,6 +250,7 @@ interface AdminRpcReply {
   account?: unknown;
   seconds?: unknown;
   dailyGoalSteps?: unknown;
+  careManagers?: unknown;
 }
 
 export type AdminLoginOutcome =
@@ -357,4 +358,63 @@ export async function updateAdminUserGoal(userId: string, goal: number): Promise
     return { status: 'ok', dailyGoalSteps: Number.isFinite(updated) ? updated : goal };
   }
   return { status: 'offline' };
+}
+
+/** 担当に えらべる ケアマネージャー（同じ施設の いま使える アカウント） */
+export interface CareManagerOption {
+  id: string;
+  name: string;
+}
+
+export type CareManagersOutcome =
+  | { status: 'ok'; careManagers: CareManagerOption[] }
+  | { status: 'forbidden' }
+  | { status: 'invalid_token' }
+  | { status: 'offline' };
+
+/** 担当を えらぶための 一覧。施設のスタッフだけ（H-01） */
+export async function fetchCareManagers(): Promise<CareManagersOutcome> {
+  const session = readSession();
+  if (!session) return { status: 'invalid_token' };
+  const res = await callRpc<AdminRpcReply>('hoho_admin_list_care_managers', { p_token: session.token });
+  if (!res.ok) return { status: 'offline' };
+  if (res.data.status === 'invalid_token') {
+    writeSession(null);
+    return { status: 'invalid_token' };
+  }
+  if (res.data.status === 'forbidden') return { status: 'forbidden' };
+  if (res.data.status !== 'ok' || !Array.isArray(res.data.careManagers)) return { status: 'offline' };
+  const careManagers = res.data.careManagers.flatMap((raw: unknown) => {
+    const r = raw as { id?: unknown; name?: unknown } | null;
+    const id = textOrNull(r?.id);
+    const name = textOrNull(r?.name);
+    return id && name ? [{ id, name }] : [];
+  });
+  return { status: 'ok', careManagers };
+}
+
+/** 管理者が 登録する 利用者の情報。null は「なし」 */
+export interface UserMeta {
+  careManagerId: string | null;
+  careLevel: string | null;
+  kana: string | null;
+}
+
+export type UpdateUserMetaOutcome = { status: 'ok' | 'forbidden' | 'invalid' | 'invalid_token' | 'offline' };
+
+/** 担当・介護レベル・よみがなを 変える。施設のスタッフだけ（H-01） */
+export async function updateAdminUserMeta(userId: string, meta: UserMeta): Promise<UpdateUserMetaOutcome> {
+  const session = readSession();
+  if (!session) return { status: 'invalid_token' };
+  const res = await callRpc<AdminRpcReply>('hoho_admin_update_user_meta', {
+    p_token: session.token,
+    p_user_id: userId,
+    p_care_manager_id: meta.careManagerId,
+    p_care_level: meta.careLevel,
+    p_kana: meta.kana,
+  });
+  if (!res.ok) return { status: 'offline' };
+  const { status } = res.data;
+  if (status === 'invalid_token') writeSession(null);
+  return { status: status === 'ok' || status === 'forbidden' || status === 'invalid' || status === 'invalid_token' ? status : 'offline' };
 }

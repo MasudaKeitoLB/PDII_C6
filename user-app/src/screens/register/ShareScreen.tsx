@@ -6,11 +6,12 @@ import { Button } from '../../components/Button';
 import { IconItem, InfoCard } from '../../components/InfoCard';
 import { Heading, Note, Screen } from '../../components/Screen';
 import { useAppState, useStep } from '../../flow/AppState';
-import { SHARE_TARGETS } from '../../lib/shareTargets';
+import { SHARE_TARGETS, SHARED_ITEMS } from '../../lib/shareTargets';
 import s from '../screens.module.css';
 
 /**
  * U-08 登録⑧ 記録を見せる（M-14, N-14, N-15）
+ * この時点では 担当の方は 決まっていないので、だれかの名前は 出さない（H-01）。
  * だれに・何を見せるか／見せないかを はっきり書き、「今は見せない」も同じ大きさのボタンで選べる。
  */
 export function ShareScreen() {
@@ -50,12 +51,12 @@ export function ShareScreen() {
         </IconItem>
         <div className={s.shareDivider} />
         <IconItem icon={personIcon} title={SHARE_TARGETS.careManager.role} iconGap={16.3} iconTop={10} textGap={1}>
-          {SHARE_TARGETS.careManager.name} さん
+          担当の方（施設が 登録した方）
         </IconItem>
       </InfoCard>
       <InfoCard tone="sand" className={s.shareWhat}>
         <IconItem icon={checkIcon} title="見せるもの" iconColumn={24.5} iconGap={9.7} iconTop={3.5} titleSize="small" textGap={0}>
-          歩数・歩いた距離・消費カロリー
+          {SHARED_ITEMS}
         </IconItem>
         <IconItem icon={crossIcon} title="見せないもの" iconColumn={24.5} iconGap={9.7} iconTop={8.25} titleSize="small" textGap={0}>
           いる場所・ゲームの記録

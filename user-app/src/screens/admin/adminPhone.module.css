@@ -519,6 +519,61 @@
   margin-top: 14px;
 }
 
+/* 利用者の情報を変える窓（よみがな・介護レベル・担当） */
+.metaField {
+  display: block;
+  margin-top: 16px;
+  font-size: var(--fs-note);
+  line-height: 1.4;
+  font-weight: 700;
+}
+.metaInput {
+  display: block;
+  width: 100%;
+  height: 56px;
+  margin-top: 6px;
+  padding: 0 12px;
+  border: var(--border-ink) solid var(--color-sumi);
+  border-radius: 14px;
+  background: var(--color-white);
+  font-family: inherit;
+  font-size: var(--fs-body);
+  font-weight: 700;
+  color: var(--color-sumi);
+}
+.metaInput:focus {
+  border-color: var(--color-green);
+  outline: none;
+  box-shadow: 0 0 0 4px var(--color-green-pale);
+}
+.metaInput:disabled {
+  background: var(--color-sand);
+}
+.metaNote {
+  margin-top: 14px;
+  font-size: var(--fs-note-sm);
+  line-height: 1.6;
+  color: var(--color-sumi-soft);
+}
+
+/* 利用者の情報（よみがな・介護レベル・担当）の台 */
+.metaCard {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 14px 16px;
+  border: var(--border-line) solid var(--color-line);
+  border-radius: var(--radius-card);
+}
+.metaValue {
+  margin-top: 6px;
+  font-size: var(--fs-note);
+  line-height: 1.4;
+  font-weight: 700;
+}
+
 .statusBox {
   margin-top: 24px;
   padding: 20px 18px;
