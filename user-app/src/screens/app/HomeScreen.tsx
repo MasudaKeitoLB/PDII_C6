@@ -1,7 +1,6 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import homeBg from '../../assets/scene/home-bg.svg';
 import homeBgXlarge from '../../assets/scene/home-bg-xlarge.svg';
-import hero from '../../assets/sprite/hero.svg';
 import pointIcon from '../../assets/icon/point.svg';
 import starIcon from '../../assets/icon/star.svg';
 import { Button } from '../../components/Button';
@@ -10,6 +9,7 @@ import { EnemySprite } from '../../components/EnemySprite';
 import { ExpBar } from '../../components/ExpBar';
 import { FitScene, Place } from '../../components/FitScene';
 import { GameWindow } from '../../components/GameWindow';
+import { Hero } from '../../components/Hero';
 import { HpBar } from '../../components/HpBar';
 import { ProgressBar } from '../../components/ProgressBar';
 import { Screen } from '../../components/Screen';
@@ -25,6 +25,7 @@ import { stagePlaceAt } from '../../data/stages';
 import { ENEMY_NAMES, bossAt, enemyDef, levelProgress, nextEnemyHp, placeName, stepsToNextLevel, upcomingEnemy } from '../../lib/game';
 import { formatSteps } from '../../lib/health';
 import { SCENE_WIDTH, SKY_CROP, homeSceneHeight, numberEm } from '../../lib/homeFit';
+import { playOf, pointBalance } from '../../lib/play';
 import type { EnemyId } from '../../lib/types';
 import s from './app.module.css';
 
@@ -133,7 +134,7 @@ export function HomeScreen() {
             <GameWindow className={s.pointWindow}>
               <img className={s.pointIcon} src={pointIcon} alt="" />
               <p className={s.pointLabel}>ポイント</p>
-              <p className={s.pointValue}>{formatSteps(user.game.points)}</p>
+              <p className={s.pointValue}>{formatSteps(pointBalance(user))}</p>
             </GameWindow>
           </Place>
           <Place x={11} y={61}>
@@ -150,7 +151,9 @@ export function HomeScreen() {
             )}
           </Place>
           <Place x={67} y={170 + shift}>
-            <img src={hero} alt="" data-hero />
+            <div data-hero>
+              <Hero pose="stand" look={playOf(user).look} />
+            </div>
           </Place>
           {/* 次の敵は その敵の 動きの型で 小さく 動く（画面は ゆらさない。動きを へらすときは 止まる） */}
           <Place x={enemyX} y={enemyFootY - enemyHeight}>

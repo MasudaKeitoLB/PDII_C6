@@ -1040,7 +1040,7 @@ await test('47 ホーム：次の敵の HPバーと「あと ○歩」が 歩い
         return Boolean(o) && r.left < o.right && o.left < r.right && r.top < o.bottom && o.top < r.bottom;
       };
       return {
-        hero: hit('[data-frame] img[data-hero]'),
+        hero: hit('[data-frame] [data-hero]'),
         point: hit('[class*="pointWindow"]'),
         place: hit('[aria-label^="いまいる所"]'),
         bossRow: hit('[aria-label^="ボス "]'),
@@ -1253,7 +1253,7 @@ const tapOverlap = (needBoss) =>
       return r.left < o.right && o.left < r.right && r.top < o.bottom && o.top < r.bottom;
     };
     const hits = {
-      hero: hit('hero', '[data-frame] img[data-hero]'),
+      hero: hit('hero', '[data-frame] [data-hero]'),
       enemy: hit('enemy', '[data-frame] [data-enemy-motion]'),
       hp: hit('hp', '[data-next-hp] [data-hp-left]'),
       point: hit('point', '[class*="pointWindow"]'),
@@ -1592,7 +1592,7 @@ await test('57 短い スマホの 画面でも、ホームの「あと ○歩�
             const card = row.closest('section');
             const inner = card.getBoundingClientRect().right - parseFloat(getComputedStyle(card).paddingRight);
             const bar = document.querySelector('[data-next-hp] [data-hp-left]').getBoundingClientRect();
-            const hit = ['img[data-hero]', '[class*="pointWindow"]', '[class*="statusWindow"]', '[aria-label^="いまいる所"]'].filter((sel) => {
+            const hit = ['[data-hero]', '[class*="pointWindow"]', '[class*="statusWindow"]', '[aria-label^="いまいる所"]'].filter((sel) => {
               const o = document.querySelector(sel).getBoundingClientRect();
               return bar.left < o.right - 1 && o.left < bar.right - 1 && bar.top < o.bottom - 1 && o.top < bar.bottom - 1;
             });

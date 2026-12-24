@@ -8,6 +8,7 @@ import { Heading, Screen } from '../../components/Screen';
 import { SegmentedControl } from '../../components/SegmentedControl';
 import { useAppState, useUser } from '../../flow/AppState';
 import { dayKey, formatMonthDay, lastDays, now } from '../../lib/dates';
+import { averageSteps, reachedOn } from '../../lib/goalDays';
 import { caloriesKcal, distanceKm, formatKcal, formatKm, formatSteps } from '../../lib/health';
 import { StepsChart } from './StepsChart';
 import s from './records.module.css';
@@ -23,9 +24,9 @@ export function RecordsScreen({ period }: { period: Period }) {
   const user = useUser();
   const today = now();
   const dates = lastDays(today, period === 'week' ? 7 : 30);
-  const days = dates.map((date) => ({ date, steps: user.days[dayKey(date)] ?? 0 }));
+  const days = dates.map((date) => ({ date, steps: user.days[dayKey(date)] ?? 0, reached: reachedOn(user, dayKey(date)) }));
   const total = days.reduce((sum, d) => sum + d.steps, 0);
-  const average = Math.round(total / days.length);
+  const average = averageSteps(days, user.registeredAt);
 
   return (
     <Screen title={period === 'week' ? '記録（1週間）' : '記録（1か月）'} onBack={() => navigate('home')} tab="records">

@@ -17,7 +17,7 @@ export const GACHA_PITY = 20;
 /** 出やすさ（案）。10回に 何回と 言える 数に する。合計は 1 */
 export const GACHA_RATES: Readonly<Record<Rarity, number>> = { 1: 0.7, 2: 0.2, 3: 0.1 };
 
-export const RARITY_LABEL: Readonly<Record<Rarity, string>> = { 1: 'よく 出るもの', 2: 'ときどき 出るもの', 3: 'めずらしいもの' };
+export const RARITY_LABEL: Readonly<Record<Rarity, string>> = { 1: 'よく 出る', 2: 'ときどき 出る', 3: 'めずらしい' };
 
 const ALL_ITEMS: readonly ItemDef[] = ITEMS;
 /** ガチャから 出る もの */

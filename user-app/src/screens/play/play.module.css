@@ -1,0 +1,392 @@
+/* たから・ガチャ・着がえ・スタンプ（T-01〜T-03・R-03） */
+
+.heading {
+  margin-top: 13.5px;
+}
+
+/* 分かち書きの 空きの 所で 折り返す（ことばの 途中で 切れないように） */
+.gachaLead,
+.rules,
+.cost,
+.resultNote,
+.resultState,
+.itemName,
+.itemText,
+.none,
+.streak,
+.stampNote {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- 持っている ポイント ---------- */
+
+.points {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin-top: 14px;
+  padding: 10px 18px;
+}
+.pointsLabel {
+  flex: 1;
+  font-size: var(--fs-note);
+  line-height: 1.3;
+  color: var(--color-navy-sub);
+}
+.pointsValue {
+  font-size: 32px;
+  line-height: 1.1;
+  font-weight: 700;
+  color: var(--color-gold);
+  font-variant-numeric: tabular-nums;
+}
+.pointsNote {
+  margin-top: 18px;
+  word-break: keep-all;
+}
+
+.rows {
+  display: grid;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+/* ---------- T-02 ガチャ ---------- */
+
+.gachaHead {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 10px;
+}
+.gachaHead img {
+  flex: none;
+}
+.gachaTitle {
+  margin-top: 0;
+}
+.gachaLead {
+  margin-top: 2px;
+  font-size: var(--fs-body);
+  line-height: 1.45;
+  color: var(--color-sumi-soft);
+}
+
+.odds {
+  margin-top: 14px;
+  padding: 12px 14px 6px;
+  border: var(--border-line) solid var(--color-line);
+  border-radius: 19px;
+  background: var(--color-white);
+}
+.oddsTitle {
+  font-size: var(--fs-label);
+  line-height: 1.2;
+  font-weight: 700;
+}
+.odds ul,
+.rules {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+/* 名前と 「10回に ○回くらい ○%」。文字が 大きいときは 名前の 下に まとめて 折り返す */
+.odds li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+  padding: 7px 0;
+  font-size: var(--fs-note);
+  line-height: 1.35;
+}
+.odds li + li {
+  border-top: 1.5px solid var(--color-line);
+}
+.oddsName {
+  flex: 1 0 auto;
+  font-weight: 700;
+}
+.oddsRate {
+  margin-left: auto;
+  text-align: right;
+  color: var(--color-sumi-soft);
+  font-variant-numeric: tabular-nums;
+}
+.oddsRate strong {
+  color: var(--color-sumi);
+}
+.rules {
+  margin-top: 12px;
+  font-size: var(--fs-note);
+  line-height: 1.5;
+  color: var(--color-sumi-soft);
+}
+.rules li {
+  position: relative;
+  padding-left: 1.1em;
+}
+.rules li::before {
+  content: '・';
+  position: absolute;
+  left: 0;
+}
+
+.cost {
+  font-size: var(--fs-note);
+  line-height: 1.4;
+  text-align: center;
+  color: var(--color-sumi-soft);
+}
+.cost strong {
+  color: var(--color-sumi);
+}
+/* まだ 引けない ときの ボタン：押せる ものに 見えないように 影と 色を なくす */
+.notYet {
+  border-color: var(--color-line);
+  background: var(--color-sand);
+  color: var(--color-hint);
+  box-shadow: none;
+}
+
+.result {
+  margin-top: 8px;
+  padding: 16px 18px;
+  border: var(--border-line) solid var(--color-gold-line);
+  border-radius: 19px;
+  background: var(--color-gold-pale);
+  text-align: center;
+}
+.rarity {
+  font-size: var(--fs-note);
+  line-height: 1.3;
+  font-weight: 700;
+  color: var(--color-gold-text);
+}
+/* 出てきた もの：下から ふわっと 出る（動きを へらす ときは global.css で 止まる） */
+.resultItem {
+  display: grid;
+  place-items: center;
+  margin-top: 14px;
+  animation: item-in 0.6s ease-out both;
+}
+@keyframes item-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.85);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.resultName {
+  margin-top: 14px;
+}
+.resultNote {
+  margin-top: 6px;
+  font-size: var(--fs-body);
+  line-height: 1.5;
+  color: var(--color-sumi-soft);
+}
+.resultState {
+  margin-top: 14px;
+  font-size: var(--fs-body);
+  line-height: 1.5;
+  text-align: center;
+}
+.resultState strong {
+  font-size: 1.2em;
+}
+
+/* ---------- T-03 着がえ ---------- */
+
+/* 一覧を 送っても、着けた すがたが 上に のこる */
+.previewWrap {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0 -4px;
+  padding: 10px 4px;
+  background: var(--color-white);
+}
+.preview {
+  display: grid;
+  place-items: end center;
+  height: 176px;
+  overflow: hidden;
+  border: var(--border-ink) solid var(--color-sumi);
+  border-radius: 19px;
+  background: linear-gradient(to bottom, var(--color-sky) 0 78%, var(--color-bar) 78% 100%);
+}
+.previewHero {
+  margin-bottom: 14px;
+  transform: scale(1.25);
+  transform-origin: bottom center;
+}
+
+.choices {
+  display: grid;
+  gap: 14px;
+  margin-top: 10px;
+}
+.itemRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 78px;
+  padding: 8px 16px 8px 12px;
+  border-radius: var(--radius-control);
+  text-align: left;
+}
+.itemOn {
+  border-color: var(--color-green);
+  background: var(--color-green-pale);
+  box-shadow:
+    inset 0 0 0 2px var(--color-green),
+    0 var(--depth) 0 0 var(--color-green);
+}
+.itemIcon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border: var(--border-line) solid var(--color-line);
+  border-radius: 12px;
+  background: var(--color-kinari);
+}
+/* 何も 着けない（はじめの すがた） */
+.itemNone {
+  border-style: dashed;
+  background: none;
+}
+.itemTexts {
+  flex: 1;
+  min-width: 0;
+}
+.itemName,
+.itemText {
+  display: block;
+}
+.itemName {
+  font-size: var(--fs-item-title);
+  line-height: 1.3;
+  font-weight: 700;
+}
+.itemText {
+  margin-top: 2px;
+  font-size: var(--fs-item-text);
+  line-height: 1.35;
+  color: var(--color-sumi-soft);
+}
+.none {
+  margin-top: 18px;
+}
+
+/* ---------- R-03 毎日の スタンプ ---------- */
+
+.streak {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 10px 16px;
+  border: var(--border-line) solid var(--color-gold-line);
+  border-radius: 19px;
+  background: var(--color-gold-pale);
+  font-size: var(--fs-body);
+  line-height: 1.4;
+}
+.streak svg {
+  flex: none;
+}
+.streak strong {
+  font-size: 1.4em;
+}
+
+.monthNav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 16px;
+}
+.monthButton {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 56px;
+  border-radius: var(--radius-control);
+}
+/* 動かせない 向きの ボタンは うすくする（場所は 変えない） */
+.monthButton:disabled {
+  border-color: var(--color-line);
+  box-shadow: none;
+  cursor: default;
+}
+.monthButton:disabled > * {
+  opacity: 0.25;
+}
+.chevronLeft {
+  rotate: 180deg;
+}
+.month {
+  font-size: var(--fs-note);
+  line-height: 1.3;
+  text-align: center;
+}
+.month h2 {
+  font-size: var(--fs-choice);
+  line-height: 1.2;
+  font-weight: 700;
+}
+
+.calendar {
+  width: 100%;
+  margin-top: 12px;
+  border-collapse: collapse;
+  table-layout: fixed;
+  text-align: center;
+}
+.calendar th {
+  padding-bottom: 4px;
+  font-size: var(--fs-note-sm);
+  line-height: 1.3;
+  font-weight: 400;
+  color: var(--color-sumi-soft);
+}
+.calendar td {
+  height: 62px;
+  padding: 3px 0;
+  border: 1.5px solid var(--color-line);
+  vertical-align: top;
+}
+.calendar td:empty {
+  border: none;
+}
+.calendar td svg {
+  display: block;
+  margin: 0 auto;
+}
+.date {
+  display: inline-block;
+  min-width: 1.9em;
+  border-radius: 1em;
+  font-size: var(--fs-note-sm);
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+.calendar td[aria-current] .date {
+  background: var(--color-green);
+  font-weight: 700;
+  color: var(--color-white);
+}
+.later {
+  color: var(--color-hint);
+}
+.stampNote {
+  margin-top: 14px;
+}

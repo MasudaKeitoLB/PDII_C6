@@ -88,7 +88,7 @@ export function pointBalance(user: Pick<AppUser, 'play' | 'game'>): number {
 }
 
 /** 持っている数（ものの id → 数） */
-export function itemCounts(play: PlayState): Record<string, number> {
+export function itemCounts(play: Pick<PlayState, 'gains'>): Record<string, number> {
   const counts: Record<string, number> = {};
   for (const g of play.gains) counts[g.item] = (counts[g.item] ?? 0) + 1;
   return counts;
