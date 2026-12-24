@@ -11,6 +11,8 @@ import { useAppState, useUser } from '../../flow/AppState';
 import { usePreferences } from '../../flow/usePreferences';
 import { canStartLap, lapLabel } from '../../lib/game';
 import { formatSteps } from '../../lib/health';
+import { dressedHero } from '../../lib/heroLook';
+import { playOf } from '../../lib/play';
 import { onOffLabel, togglePreference } from '../../lib/preferences';
 import { startNextLap } from '../../lib/store';
 import type { TextSize } from '../../lib/types';
@@ -70,7 +72,7 @@ export function MeScreen() {
       <Heading className={s.heading}>わたし</Heading>
       <section className={s.profile} aria-label="プロフィール">
         <span className={s.avatar} aria-hidden="true">
-          <img src={heroSmall} alt="" />
+          <img src={dressedHero('stand', playOf(user).look) ?? heroSmall} alt="" style={{ height: 88 }} />
         </span>
         <div className={s.profileText}>
           <p className={s.nickname}>{user.nickname}</p>
