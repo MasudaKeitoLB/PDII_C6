@@ -23,6 +23,8 @@ export interface Account {
   /** 登録が すむまで 持っておく 送る中身 */
   register: RegisterPayload | null;
   state: AccountState;
+  /** ログアウトした人：残りを 送りおえたら、合言葉を 失効させて この端末から 消す（C-03） */
+  leaving: boolean;
 }
 
 export interface SyncData {
@@ -57,6 +59,7 @@ function sanitize(raw: unknown): SyncData {
         registered: a.registered === true,
         register: a.registered === true || !isObject(a.register) ? null : (a.register as unknown as RegisterPayload),
         state,
+        leaving: a.leaving === true,
       };
     }
   }
@@ -134,7 +137,7 @@ function queue(userId: string, body: ChangeBody, urgent = false) {
 /** 新しく登録した人を 追いかけはじめる（すぐ サーバーに 登録する） */
 export function trackRegister(user: AppUser, at: Date = new Date()): void {
   if (user.sample || !isUuid(user.id) || data.accounts[user.id]) return;
-  const account: Account = { token: newToken(), registered: false, register: toRegisterPayload(user), state: 'active' };
+  const account: Account = { token: newToken(), registered: false, register: toRegisterPayload(user), state: 'active', leaving: false };
   // つながらない設定のときに 登録して、あとから つないだ人は、それまでの 歩数も この端末の分として 送る（新しく登録した人は 空）
   const mine: Record<string, number> = {};
   let outbox = data.outbox;
@@ -216,10 +219,23 @@ export function adoptAccount(userId: string, token: string, mine: Record<string,
   }
   save({
     ...data,
-    accounts: { ...data.accounts, [userId]: { token, registered: true, register: null, state: 'active' } },
+    accounts: { ...data.accounts, [userId]: { token, registered: true, register: null, state: 'active', leaving: false } },
     localDays: { ...data.localDays, [userId]: merged },
     outbox,
   });
+}
+
+/**
+ * 1人分の 追いかけを 消す（ログアウトのとき C-03）：合言葉・まだ送っていない変更・この端末で 歩いた分。
+ * ほかの人の分と 端末の ID は そのまま残す（保存の形は かえない）
+ */
+export function removeAccount(userId: string): void {
+  if (!(userId in data.accounts) && !(userId in data.localDays) && !data.outbox.some((x) => x.userId === userId)) return;
+  const accounts = { ...data.accounts };
+  delete accounts[userId];
+  const localDays = { ...data.localDays };
+  delete localDays[userId];
+  save({ ...data, accounts, localDays, outbox: data.outbox.filter((x) => x.userId !== userId) });
 }
 
 /** この端末の 追いかけを すべて消す（resetAll のとき）。端末の ID も つくりなおす */
@@ -240,6 +256,13 @@ export function setAccountState(userId: string, state: AccountState): void {
   const a = data.accounts[userId];
   if (!a || a.state === state) return;
   save({ ...data, accounts: { ...data.accounts, [userId]: { ...a, state } } });
+}
+
+/** ログアウトした しるしを つける／入りなおしたので 外す */
+export function setLeaving(userId: string, leaving: boolean): void {
+  const a = data.accounts[userId];
+  if (!a || a.leaving === leaving) return;
+  save({ ...data, accounts: { ...data.accounts, [userId]: { ...a, leaving } } });
 }
 
 /** 送れた項目を 消す（送っている間に 値が かわった項目は 残る） */

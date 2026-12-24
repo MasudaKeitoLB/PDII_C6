@@ -6,6 +6,7 @@ import { useSyncExternalStore } from 'react';
 import { dayKey, now as currentTime } from './dates';
 import { clearPending, isGameRecord, newGame, normalizeGame, startLap, walk } from './game';
 import { newUuid } from './ids';
+import { sameLetter } from './loginMatch';
 import { fnv1a } from './random';
 import { buildSampleUsers, gameSeed, SAMPLE_CARE_MANAGER_ID, SAMPLE_FACILITY_ID, sampleHistory } from './sampleData';
 import { serverConfig } from './serverConfig';
@@ -240,7 +241,8 @@ export function loginAppUser(credentials: LoginCredentials, options: { includeSa
         (includeSamples || !u.sample) &&
         normalizeName(u.name) === name &&
         sameBirthday(u.birthday, credentials.birthday) &&
-        (credentials.letter === null || u.letter === null || u.letter === credentials.letter),
+        // 文字を 決めた人は 同じ文字のときだけ（C-01）
+        sameLetter(u.letter, credentials.letter),
     );
   if (!user) return null;
   commit({ ...state, sessionUserId: user.id });
@@ -249,6 +251,16 @@ export function loginAppUser(credentials: LoginCredentials, options: { includeSa
 
 export function logoutAppUser(): void {
   commit({ ...state, sessionUserId: null });
+}
+
+/**
+ * この端末から 1人分の 利用者の記録を 消す（ログアウトのとき C-03）。サンプルの人は 消さない。
+ * サーバーに 記録が そろっているかは 呼ぶ側（sync.ts）で 確かめる
+ */
+export function removeAppUser(id: string): void {
+  const target = findUser(id);
+  if (!target || target.sample) return;
+  commit({ ...state, users: state.users.filter((u) => u.id !== id), sessionUserId: state.sessionUserId === id ? null : state.sessionUserId });
 }
 
 export function loginAs(id: string): void {
