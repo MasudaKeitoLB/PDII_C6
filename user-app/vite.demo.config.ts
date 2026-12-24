@@ -11,6 +11,8 @@ export default defineConfig({
   plugins: [react(), viteSingleFile()],
   resolve: {
     alias: [
+      // 文字は 入れない（数MB 大きくなるため。端末の文字で 出す）
+      { find: /^\.\/styles\/fonts$/, replacement: local('./src/demo/no-fonts.ts') },
       { find: /^react\/jsx-runtime$/, replacement: local('./src/demo/jsx-runtime-global.ts') },
       { find: /^react-dom\/client$/, replacement: local('./src/demo/react-dom-client-global.ts') },
     ],
