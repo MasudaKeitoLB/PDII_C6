@@ -1477,6 +1477,78 @@ await test('53 歩行中に 止まって また 歩いても、ギミックが �
   if ((await hash()) === 'adventure-result') await finishResult();
 });
 
+// ---- 登録の さいごの画面 ----
+console.log('登録⑨ スマホの許可');
+
+const DRAFT = {
+  name: '新井 一郎',
+  birthday: { year: 1950, month: 4, day: 1 },
+  letter: 'A',
+  nickname: 'いちろう',
+  gender: 'male',
+  heightCm: 165,
+  weightKg: 60,
+  dailyGoalSteps: 5000,
+  shareConsent: { agreed: true, decidedAt: '2026-12-01T00:00:00.000Z' },
+};
+
+/** 登録⑨ まで 入れおわった スマホ。init で 許可の仕組みの ちがいを まねる */
+const openPermission = async (init) => {
+  const phone = await openPhone({ init });
+  await phone.evaluate(async (draft) => {
+    (await import('/src/lib/store.ts')).resetAll();
+    localStorage.setItem('hoho.registrationDraft', JSON.stringify(draft));
+    location.hash = 'register-permission';
+  }, DRAFT);
+  await phone.reload();
+  await phone.getByRole('button', { name: 'つぎへ', exact: true }).waitFor({ state: 'visible' });
+  return phone;
+};
+const registered = (phone) => phone.evaluate(async () => (await import('/src/lib/store.ts')).getStore().users.filter((u) => u.name === '新井 一郎').length);
+
+for (const [no, label, asks, init] of [
+  ['54', 'iPhone：「許可」を押す案内が出て、許可を 1回だけ 求める', true, () => {
+    window.__motionAsked = 0;
+    DeviceMotionEvent.requestPermission = () => {
+      if (!navigator.userActivation?.isActive) return Promise.reject(new DOMException('ボタン操作が必要', 'NotAllowedError'));
+      window.__motionAsked += 1;
+      return new Promise((resolve) => setTimeout(() => resolve('granted'), 200));
+    };
+  }],
+  ['55', '許可を求める仕組みの ない Android：出ない画面の 案内をしない', false, () => {
+    delete DeviceMotionEvent.requestPermission;
+  }],
+  ['56', '新しい Android の Chrome：仕組みは あっても 画面は出ないので 案内をしない', false, () => {
+    DeviceMotionEvent.requestPermission = () => Promise.resolve('granted');
+  }],
+]) {
+  await test(`${no} 登録⑨ ${label}。続けて 2回 押しても 1人だけ 登録する`, async () => {
+    const phone = await openPermission(init);
+    try {
+      await visible(phone.getByText(asks ? /「許可」を押してください/ : /「つぎへ」を押すと/), '登録⑨ の案内');
+      assert((await phone.getByText(/「許可」を押してください/).count()) === (asks ? 1 : 0), '許可の案内の 出し分けが ちがう');
+      const next = phone.getByRole('button', { name: 'つぎへ', exact: true });
+      if (asks) {
+        // 許可は ボタン操作の中でしか 求められないので、本当に 押す。返事を 待っている間に もう一度 押す
+        await next.click();
+        await next.evaluate((b) => b.click()).catch(() => {});
+      } else {
+        await next.evaluate((b) => {
+          b.click();
+          b.click();
+        });
+      }
+      await phone.waitForFunction(() => location.hash === '#register-ready');
+      await phone.waitForTimeout(300);
+      const count = await registered(phone);
+      assert(count === 1, `${count}人 登録された`);
+      if (asks) assert((await phone.evaluate(() => window.__motionAsked)) === 1, '許可を 1回だけ 求めていない');
+    } finally {
+      await phone.close();
+    }
+  });
+}
+
 // ---- まとめ ----
 await test('27 画面のエラー・警告が出ていない', async () => {
   const filtered = problems.filter((p) => !/favicon\.ico|fonts\.(googleapis|gstatic)/i.test(p));

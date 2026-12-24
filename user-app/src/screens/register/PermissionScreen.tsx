@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import distanceIcon from '../../assets/icon/distance.svg';
 import stepsIcon from '../../assets/icon/steps.svg';
 import { isCompleteBirthday } from '../../components/BirthdayFields';
@@ -17,34 +17,48 @@ import s from '../screens.module.css';
  * スマホの許可画面の前に、理由を ふだんの言葉で説明する。
  */
 export function PermissionScreen() {
-  const { navigate, registration, resetRegistration, useLoginLetter, allowMotion } = useAppState();
+  const { navigate, registration, resetRegistration, useLoginLetter, motionAccess, allowMotion } = useAppState();
   const [busy, setBusy] = useState(false);
+  // 続けて 2回 押されても、2人 登録しない（busy は 次の描画まで 反映されないので ref で 見る）
+  const sending = useRef(false);
   const [missing, setMissing] = useState(false);
 
+  // 許可の画面が 出るのは、まだ 聞いていない iPhone だけ。
+  // 新しい Android の Chrome は、許可を求める仕組みは あっても 画面は 出ない（permissions.ts）
+  const willAsk = motionAccess === 'needs-button';
+
   const next = async () => {
+    if (sending.current) return;
     const r = registration;
     if (!r.name.trim() || !isCompleteBirthday(r.birthday) || !r.nickname.trim() || !r.gender || (useLoginLetter && !r.letter)) {
       setMissing(true);
       return;
     }
+    sending.current = true;
     setBusy(true);
     // iPhone では ボタン操作の中で 最初に 許可を求める（この前に await を はさまない）。
     // 許可されなくても 登録は進める（あとから ホームで 許可できる）
-    await allowMotion();
-    const profile: Profile = {
-      name: r.name,
-      birthday: r.birthday,
-      letter: useLoginLetter ? r.letter : null,
-      nickname: r.nickname,
-      gender: r.gender,
-      heightCm: r.heightCm ?? DEFAULT_HEIGHT_CM[r.gender],
-      weightKg: r.weightKg ?? DEFAULT_WEIGHT_KG[r.gender],
-      dailyGoalSteps: r.dailyGoalSteps,
-    };
-    // 「今は見せない」を選んだときや まだ選んでいないときは 見せない（N-14）
-    registerUser(profile, r.shareConsent?.agreed ?? false);
+    try {
+      await allowMotion();
+      const profile: Profile = {
+        name: r.name,
+        birthday: r.birthday,
+        letter: useLoginLetter ? r.letter : null,
+        nickname: r.nickname,
+        gender: r.gender,
+        heightCm: r.heightCm ?? DEFAULT_HEIGHT_CM[r.gender],
+        weightKg: r.weightKg ?? DEFAULT_WEIGHT_KG[r.gender],
+        dailyGoalSteps: r.dailyGoalSteps,
+      };
+      // 「今は見せない」を選んだときや まだ選んでいないときは 見せない（N-14）
+      registerUser(profile, r.shareConsent?.agreed ?? false);
+    } catch (e) {
+      // 登録できなかったときだけ もう一度 押せるようにする（できたときは 次の画面へ 移るまで 押せないまま）
+      sending.current = false;
+      setBusy(false);
+      throw e;
+    }
     resetRegistration();
-    setBusy(false);
     navigate('register-ready');
   };
 
@@ -73,11 +87,19 @@ export function PermissionScreen() {
         <br />
         準備をします
       </Heading>
-      <Lead>
-        このあと スマホに出る画面で、
-        <br />
-        「許可」を押してください
-      </Lead>
+      {willAsk ? (
+        <Lead>
+          このあと スマホに出る画面で、
+          <br />
+          「許可」を押してください
+        </Lead>
+      ) : (
+        <Lead>
+          「つぎへ」を押すと、
+          <br />
+          歩数を数える 準備ができます
+        </Lead>
+      )}
       <div className={s.permissionCards}>
         <InfoCard className={s.permissionCard}>
           <IconItem icon={stepsIcon} title="歩数を数える" iconGap={20.5} iconTop={4}>
