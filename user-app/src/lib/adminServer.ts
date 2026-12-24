@@ -5,7 +5,7 @@ import { useSyncExternalStore } from 'react';
 import { newGame } from './game.ts';
 import { callRpc } from './server.ts';
 import { serverConfig } from './serverConfig.ts';
-import { readJson, removeKey, writeJson } from './storage.ts';
+import { removeKey } from './storage.ts';
 import type { AdminAccount, AppUser, CompleteBirthday, Gender } from './types.ts';
 
 const ADMIN_SESSION_KEY = 'hoho.admin.session.v1';
@@ -28,9 +28,32 @@ function isValidToken(value: unknown): value is string {
   return typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
 }
 
+/**
+ * 管理者のログインは、この タブを 閉じると 消える所（sessionStorage）だけに 置く。
+ * 施設の みんなで使う パソコンに ログインが 残らないようにするため（H-05）。使えないときは メモリ（cachedSession）だけで 動く
+ */
+function readStored(): unknown {
+  // 前の版は localStorage に 残していた。見つけたら 消す（取りこまない。もう一度 ログインしてもらう）
+  removeKey(ADMIN_SESSION_KEY);
+  try {
+    return JSON.parse(window.sessionStorage.getItem(ADMIN_SESSION_KEY) ?? 'null');
+  } catch {
+    return null;
+  }
+}
+
+function writeStored(session: StoredAdminSession | null): void {
+  try {
+    if (session) window.sessionStorage.setItem(ADMIN_SESSION_KEY, JSON.stringify(session));
+    else window.sessionStorage.removeItem(ADMIN_SESSION_KEY);
+  } catch {
+    // 保存できない環境でも、このページを 開いている間は 使える
+  }
+}
+
 function readSession(): StoredAdminSession | null {
   if (cachedSession !== undefined) return cachedSession;
-  const raw = readJson<unknown>(ADMIN_SESSION_KEY, null);
+  const raw = readStored();
   if (typeof raw === 'object' && raw !== null) {
     const r = raw as Record<string, unknown>;
     const account = parseAdminAccount(r.account);
@@ -45,8 +68,8 @@ function readSession(): StoredAdminSession | null {
 
 function writeSession(session: StoredAdminSession | null): void {
   cachedSession = session;
-  if (session) writeJson(ADMIN_SESSION_KEY, session);
-  else removeKey(ADMIN_SESSION_KEY);
+  writeStored(session);
+  if (!session) removeKey(ADMIN_SESSION_KEY);
   listeners.forEach((l) => l());
 }
 

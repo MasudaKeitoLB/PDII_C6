@@ -1,0 +1,101 @@
+// 管理者のログインの 置き場所の テスト（監査指摘 H-05）。ブラウザの かわりに にせの 保存場所と 通信を 置く
+
+import assert from 'node:assert/strict';
+import { after, beforeEach, test } from 'node:test';
+import { serverConfig } from './serverConfig.ts';
+
+const KEY = 'hoho.admin.session.v1';
+const TOKEN = 'a'.repeat(64);
+const ACCOUNT = { id: 'temari-tamura01', name: '田村 美咲', role: 'staff', organization: 'てまり', facilityId: 'temari-01' };
+
+class FakeStorage {
+  readonly map = new Map<string, string>();
+  getItem(key: string) {
+    return this.map.get(key) ?? null;
+  }
+  setItem(key: string, value: string) {
+    this.map.set(key, value);
+  }
+  removeItem(key: string) {
+    this.map.delete(key);
+  }
+}
+
+const saved = { ...serverConfig };
+const g = globalThis as unknown as { window?: unknown; fetch: unknown };
+const realFetch = g.fetch;
+let local: FakeStorage;
+let session: FakeStorage;
+let replies: Record<string, unknown>;
+let pages = 0;
+
+/** ページを 開きなおす（モジュールの 中の おぼえを 新しくする） */
+const openPage = async (): Promise<typeof import('./adminServer.ts')> => import(`./adminServer.ts?page=${(pages += 1)}`);
+
+beforeEach(() => {
+  local = new FakeStorage();
+  session = new FakeStorage();
+  replies = { hoho_admin_login: { status: 'ok', token: TOKEN, account: ACCOUNT }, hoho_admin_logout: { status: 'ok' } };
+  g.window = { localStorage: local, sessionStorage: session };
+  Object.assign(serverConfig, { status: 'on', url: 'https://hoho-test.invalid', headers: {} });
+  g.fetch = async (url: string) => new Response(JSON.stringify(replies[url.split('/').pop() ?? ''] ?? { status: 'invalid' }));
+});
+after(() => {
+  Object.assign(serverConfig, saved);
+  g.fetch = realFetch;
+  delete g.window;
+});
+
+test('ログインは sessionStorage だけに 残り、同じタブの 読みこみなおしでは 続く', async () => {
+  const page = await openPage();
+  assert.equal((await page.loginAdminOnServer(ACCOUNT.id, 'long-enough-pass')).status, 'ok');
+  assert.ok(session.getItem(KEY)?.includes(TOKEN));
+  assert.equal(local.map.size, 0);
+  assert.deepEqual((await openPage()).getServerAdmin(), ACCOUNT);
+  // タブを 閉じて 開きなおすと、もう一度 ログインが いる
+  g.window = { localStorage: local, sessionStorage: new FakeStorage() };
+  assert.equal((await openPage()).getServerAdmin(), null);
+});
+
+test('前の版が localStorage に 残した ログインは、開いたときに 消え、使われない', async () => {
+  local.setItem(KEY, JSON.stringify({ token: TOKEN, account: ACCOUNT }));
+  assert.equal((await openPage()).getServerAdmin(), null);
+  assert.equal(local.getItem(KEY), null);
+});
+
+test('ログアウト・期限切れ（invalid_token）で どちらの 置き場所からも 消える', async () => {
+  const page = await openPage();
+  await page.loginAdminOnServer(ACCOUNT.id, 'long-enough-pass');
+  local.setItem(KEY, 'べつのタブの 前の版');
+  await page.logoutAdminOnServer();
+  assert.equal(page.getServerAdmin(), null);
+  assert.equal(session.getItem(KEY), null);
+  assert.equal(local.getItem(KEY), null);
+
+  await page.loginAdminOnServer(ACCOUNT.id, 'long-enough-pass');
+  replies.hoho_admin_list_users = { status: 'invalid_token' };
+  assert.deepEqual(await page.fetchAdminUsers(), { status: 'invalid_token' });
+  assert.equal(page.getServerAdmin(), null);
+  assert.equal(session.getItem(KEY), null);
+});
+
+test('保存が 使えない ブラウザでも、開いている間は 使える。こわれた値は ログインしていない あつかい', async () => {
+  g.window = {
+    get localStorage(): never {
+      throw new Error('使えません');
+    },
+    get sessionStorage(): never {
+      throw new Error('使えません');
+    },
+  };
+  const page = await openPage();
+  assert.equal(page.getServerAdmin(), null);
+  assert.equal((await page.loginAdminOnServer(ACCOUNT.id, 'long-enough-pass')).status, 'ok');
+  assert.deepEqual(page.getServerAdmin(), ACCOUNT);
+
+  g.window = { localStorage: local, sessionStorage: session };
+  for (const broken of ['{', '"x"', '{"token":"short","account":{}}', JSON.stringify({ token: TOKEN })]) {
+    session.setItem(KEY, broken);
+    assert.equal((await openPage()).getServerAdmin(), null, broken);
+  }
+});
