@@ -514,7 +514,7 @@ test('画面に もどった ときも、目標を 取りに 行く', async () =
   assert.equal(local(user.id).dailyGoalSteps, 3500);
 });
 
-test('まだ 送れていない 本人の 目標は、サーバーの 古い 目標で 上書きしない', async () => {
+test('本人が あとで かえた 目標は、サーバーの 古い 目標に もどらず、送られる', async () => {
   sync.startSync();
   const user = register();
   await advance(2000);
@@ -533,6 +533,26 @@ test('まだ 送れていない 本人の 目標は、サーバーの 古い 目
   await advance(2000);
   assert.equal(onServer(user.id).profile.dailyGoalSteps, 6000);
   assert.equal(local(user.id).dailyGoalSteps, 6000);
+});
+
+test('目標を 取りに 行っている 間に 本人が かえた 目標は、返事で 上書きしない', async () => {
+  sync.startSync();
+  const user = register();
+  await advance(2000);
+  const u = onServer(user.id);
+  u.profile.dailyGoalSteps = 3000;
+  u.goalChangedAt = new Date(Date.now() + 3_600_000).toISOString(); // 管理者の 変更の ほうが 新しい 日時
+  const change = () => store.setGoal(user.id, 6000);
+  // どちらの 取りかたでも、返事が 来る 前に 本人が かえる
+  server.once.hoho_pull_goal = change;
+  server.once.hoho_pull_user = change;
+  browser.win.emit('online');
+  await advance(2000);
+  assert.equal(local(user.id).dailyGoalSteps, 6000);
+
+  // 送ったあとは サーバーが あとのほうを 決め、端末と そろう
+  await advance(70_000);
+  assert.equal(local(user.id).dailyGoalSteps, onServer(user.id).profile.dailyGoalSteps);
 });
 
 // ---------- 合言葉が 使えなくなった とき ----------
