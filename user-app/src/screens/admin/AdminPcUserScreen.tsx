@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { SegmentedControl } from '../../components/SegmentedControl';
 import pressable from '../../components/pressable.module.css';
 import { useAppState } from '../../flow/AppState';
-import { careLevelLabel, careManagerName, dayRecords } from '../../lib/admin';
-import { formatDateTime, now, WEEKDAYS } from '../../lib/dates';
+import { careLevelLabel, careManagerName, dayRecords, stepsToGoal } from '../../lib/admin';
+import { formatDateTime, WEEKDAYS } from '../../lib/dates';
 import { formatKcal, formatKm, formatSteps } from '../../lib/health';
 import { DiffLabel } from './AdminBits';
 import { AdminChart } from './AdminChart';
@@ -71,8 +71,7 @@ export function AdminPcUserScreen() {
     );
   }
 
-  const today = now();
-  const days = dayRecords(user, today, period === 'week' ? 7 : 30);
+  const days = dayRecords(user, summary.today, period === 'week' ? 7 : 30);
   const cm = careManagerName(user.careManagerId, user.careManagerName);
   const lastIndex = days.length - 1;
 
@@ -180,7 +179,7 @@ export function AdminPcUserScreen() {
           <tbody>
             {days.map((d, i) => {
               const isToday = i === lastIndex;
-              const left = summary.goal - d.steps;
+              const left = stepsToGoal(d, summary);
               return (
                 <tr key={d.date.getTime()} className={isToday ? s.dailyToday : undefined}>
                   <th scope="row">
@@ -189,8 +188,7 @@ export function AdminPcUserScreen() {
                   <td className={s.dailySteps}>{formatSteps(d.steps)}歩</td>
                   <td>{formatKm(d.distanceKm)} km</td>
                   <td>{formatKcal(d.kcal)} kcal</td>
-                  {/* 過去の日も 今の目標と くらべる（目標の変更の記録は まだ持たない） */}
-                  <td>{left <= 0 ? <span className={s.achieved}>達成</span> : <span className={s.left}>あと {formatSteps(left)}歩</span>}</td>
+                  <td>{left === 0 ? <span className={s.achieved}>達成</span> : <span className={s.left}>あと {formatSteps(left)}歩</span>}</td>
                 </tr>
               );
             })}

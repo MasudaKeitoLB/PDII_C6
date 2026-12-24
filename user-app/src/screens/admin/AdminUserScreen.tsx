@@ -8,7 +8,7 @@ import { SegmentedControl } from '../../components/SegmentedControl';
 import pressable from '../../components/pressable.module.css';
 import { useAppState } from '../../flow/AppState';
 import { ageAndCare, dayRecords } from '../../lib/admin';
-import { formatDateTime, now } from '../../lib/dates';
+import { formatDateTime } from '../../lib/dates';
 import { formatKcal, formatKm, formatSteps } from '../../lib/health';
 import { DiffLabel } from './AdminBits';
 import { AdminChart } from './AdminChart';
@@ -60,7 +60,7 @@ export function AdminUserScreen() {
     );
   }
 
-  const days = dayRecords(user, now(), period === 'week' ? 7 : 30);
+  const days = dayRecords(user, summary.today, period === 'week' ? 7 : 30);
 
   return (
     <Screen
