@@ -26,6 +26,7 @@ import { ENEMY_NAMES, bossAt, enemyDef, levelProgress, nextEnemyHp, placeName, s
 import { formatSteps } from '../../lib/health';
 import { SCENE_WIDTH, SKY_CROP, homeSceneHeight, numberEm } from '../../lib/homeFit';
 import type { EnemyId } from '../../lib/types';
+import { HomeExtras } from '../content/HomeExtras';
 import s from './app.module.css';
 
 /** 次に会う敵の 場面の中の位置（左はし）。足もとは 道の上 y=254 にそろえる */
@@ -240,6 +241,8 @@ export function HomeScreen() {
           </p>
         </div>
       </section>
+      {/* お知らせ（S-12）と 広告の 1枠（S-10）。無いときは 何も 出ない */}
+      <HomeExtras />
     </Screen>
   );
 }
