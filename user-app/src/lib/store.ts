@@ -3,18 +3,18 @@
 // 試作ではブラウザの中に保存する。本実装では この関数をサーバーのAPIに置きかえる。
 
 import { useSyncExternalStore } from 'react';
-import { dayKey, now as currentTime } from './dates';
-import { clearPending, isGameRecord, newGame, normalizeGame, startLap, walk } from './game';
-import { newUuid } from './ids';
-import { sameLetter } from './loginMatch';
-import { fnv1a } from './random';
-import { normalizeName } from './names';
-import { buildSampleUsers, gameSeed, SAMPLE_CARE_MANAGER_ID, SAMPLE_FACILITY_ID, sampleHistory } from './sampleData';
-import { serverConfig } from './serverConfig';
-import { readJson, removeKey, writeJson } from './storage';
-import { userFromPulled, type PulledUser } from './syncMerge';
-import { clearSyncData, isTracked, trackGame, trackGoal, trackProfile, trackRegister, trackShare, trackSteps } from './syncQueue';
-import type { AppUser, LoginCredentials, Profile, ShareTarget, TextSize } from './types';
+import { dayKey, now as currentTime } from './dates.ts';
+import { clearPending, isGameRecord, newGame, normalizeGame, startLap, walk } from './game.ts';
+import { newUuid } from './ids.ts';
+import { sameLetter } from './loginMatch.ts';
+import { fnv1a } from './random.ts';
+import { normalizeName } from './names.ts';
+import { buildSampleUsers, gameSeed, SAMPLE_CARE_MANAGER_ID, SAMPLE_FACILITY_ID, sampleHistory } from './sampleData.ts';
+import { serverConfig } from './serverConfig.ts';
+import { readJson, removeKey, writeJson } from './storage.ts';
+import { userFromPulled, type PulledUser } from './syncMerge.ts';
+import { clearSyncData, isTracked, trackGame, trackGoal, trackProfile, trackRegister, trackShare, trackSteps } from './syncQueue.ts';
+import type { AppUser, LoginCredentials, Profile, ShareTarget, TextSize } from './types.ts';
 
 const STORE_KEY = 'hoho.v2';
 const OLD_USERS_KEY = 'hoho.users';

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import resultBg from '../../assets/scene/result-bg.svg';
 import pointIcon from '../../assets/icon/point-small.svg';
-import stepsIcon from '../../assets/icon/steps-28.svg';
+import stepsIcon from '../../assets/icon/steps-on-dark.svg';
 import swordIcon from '../../assets/icon/sword.svg';
 import heroStand from '../../assets/sprite/hero.svg';
 import { Button } from '../../components/Button';
@@ -140,7 +140,7 @@ export function AdventureResultScreen() {
             <p className={s.subtitle}>歩いた分の 冒険の結果です</p>
             <hr className={s.divider} />
             <div className={s.row}>
-              <img className={s.rowIcon} src={stepsIcon} alt="" />
+              <img className={s.rowIcon} src={stepsIcon} width={28} height={28} alt="" />
               <p className={s.rowLabel}>歩いた歩数</p>
               <p className={s.rowValue}>
                 {formatSteps(pending.steps)}

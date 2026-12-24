@@ -63,7 +63,7 @@ export function StepsChart({ days, goal, period }: StepsChartProps) {
           ? days.map((d, i) => (
               <p key={i} className={i === last ? s.labelToday : undefined}>
                 <span className={s.weekday}>{i === last ? '今日' : WEEKDAYS[d.date.getDay()]}</span>
-                <span className={s.value}>{d.steps}</span>
+                <span className={s.value}>{formatSteps(d.steps)}</span>
               </p>
             ))
           : days.map((d, i) => {

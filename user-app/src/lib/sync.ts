@@ -10,7 +10,7 @@ import { callRpc } from './server.ts';
 import { serverConfig } from './serverConfig.ts';
 import { newToken } from './ids.ts';
 import { nextBase, nextDelay, takeBatch } from './outbox.ts';
-import { adoptServerGoal, adoptServerUser, findUser, getStore, markReceived, removeAppUser } from './store';
+import { adoptServerGoal, adoptServerUser, findUser, getStore, markReceived, removeAppUser } from './store.ts';
 import {
   adoptAccount,
   ackSent,

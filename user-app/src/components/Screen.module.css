@@ -41,6 +41,19 @@
   padding: 12px var(--gutter) calc(var(--safe-bottom) + 12px);
 }
 
+/* 短いスマホの画面だけ：2つのボタンを 同じ大きさで 横に ならべる（footerRow の画面） */
+@media (max-height: 765px) {
+  [data-screen='phone'] .footerRow {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 12px;
+  }
+  [data-screen='phone'] .footerRow > button {
+    padding-inline: 4px;
+    font-size: 20px;
+  }
+}
+
 .heading {
   margin-top: 19.5px;
   font-size: var(--fs-heading);

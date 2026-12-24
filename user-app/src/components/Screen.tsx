@@ -21,6 +21,8 @@ interface ScreenProps {
   footer?: ReactNode;
   /** 下のボタンが2つのときの すきま（デザインでは 20 か 24） */
   footerGap?: number;
+  /** 短いスマホの画面では 下の2つのボタンを 横に ならべて、中身を 広く 見せる */
+  footerRow?: boolean;
   /** いちばん下のボタンと 画面の下（ホームバー）との すきま */
   footerBottom?: number;
   /** 下のタブを出す（冒険・記録・わたし） */
@@ -38,7 +40,7 @@ const BACKGROUNDS: Record<ScreenBackground, string> = {
 };
 
 /** 1画面1アクション（N-04）の画面のわく。主ボタンはいつも画面の下（U-01 注記） */
-export function Screen({ title, background = 'white', onBack, backLabel, progress, scene, footer, footerGap, footerBottom, tab, overlay, children }: ScreenProps) {
+export function Screen({ title, background = 'white', onBack, backLabel, progress, scene, footer, footerGap, footerRow = false, footerBottom, tab, overlay, children }: ScreenProps) {
   const hasHeader = Boolean(onBack || progress);
   const sectionRef = useRef<HTMLElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -96,7 +98,7 @@ export function Screen({ title, background = 'white', onBack, backLabel, progres
       </div>
       {footer && (
         <footer
-          className={styles.footer}
+          className={footerRow ? `${styles.footer} ${styles.footerRow}` : styles.footer}
           style={{ gap: footerGap, paddingBottom: footerBottom === undefined ? undefined : `calc(var(--safe-bottom) + ${footerBottom}px)` }}
         >
           {footer}

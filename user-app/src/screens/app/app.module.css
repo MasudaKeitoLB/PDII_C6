@@ -182,8 +182,9 @@
   color: var(--color-sumi);
 }
 
-/* 今日の歩数の台：353×274（とても大きい 353×306） */
+/* 今日の歩数の台：353×274（とても大きい 353×306）。中の 数字を 台の はばに おさめるため、はばの 単位（cqw）の もとに する */
 .todayCard {
+  container-type: inline-size;
   --head-fs: 20px;
   --num-fs: 64px;
   --unit-fs: 30px;
@@ -250,6 +251,16 @@
 :root[data-text-size="xlarge"] .leftSteps {
   margin-top: 5px;
 }
+/* けたが 多い日（12,345歩 など）は、台の はばに おさまるまで 数字を 小さくする。
+   引いているのは 単位「 歩」と ★ の 分。cqw が 使えない 古い ブラウザは もとの 大きさのまま */
+@supports (width: 1cqw) {
+  .leftSteps {
+    font-size: min(var(--num-fs), calc((100cqw - var(--unit-fs) * 1.36 - var(--star-space, 0px)) / var(--num-em)));
+  }
+}
+.withStar {
+  --star-space: 32px; /* ★ 22 ＋ すきま 8 ＋ 余裕 2 */
+}
 .leftUnit {
   font-size: var(--unit-fs);
   white-space: pre;
@@ -283,10 +294,42 @@
   margin-top: 13px;
   line-height: 42px;
 }
-:root[data-text-size="xlarge"] .todayRows p:last-child {
+/* 更新の 時刻を 目標の 行の 右に 出す とき（とても大きい・短い画面）。入らない はばでは 次の行へ */
+.goalRow {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
+  column-gap: 8px;
+}
+
+/* 短い スマホの 画面：余白だけ つめて、数字が 下の タブに かくれないように する（文字は 小さくしない） */
+:root .todayCard.todayTight {
+  margin-top: 8px;
+  padding-top: 11px;
+  padding-bottom: 12px;
+}
+:root .todayTight .leftSteps {
+  margin-top: 6px;
+}
+:root .todayTight .todayBar {
+  margin-top: 14px;
+}
+:root .todayTight .todayRows {
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 10px;
+}
+:root[data-text-size="xlarge"] .todayTight {
+  margin-top: 6px;
+  padding-top: 8px;
+}
+:root[data-text-size="xlarge"] .todayTight .leftSteps {
+  margin-top: 2px;
+}
+:root[data-text-size="xlarge"] .todayTight .todayRows {
+  margin-top: 6px;
+  line-height: 36px;
 }
 
 /* ---------- 次の敵の HPバー ---------- */

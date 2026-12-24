@@ -1549,6 +1549,99 @@ for (const [no, label, asks, init] of [
   });
 }
 
+/** ブラウザの 上下の 帯で 短くなった スマホの 画面（iPhone 14・小さい Android・iPhone SE） */
+const SHORT_PHONES = [
+  [390, 664],
+  [360, 640],
+  [375, 553],
+];
+
+await test('57 短い スマホの 画面でも、ホームの「あと ○歩」・同意の 説明・歩行中の 案内が 切れずに 見える', async () => {
+  const phone = await openPhone();
+  // 大きさを かえた あとの 描きなおしを 待ってから 測る
+  const settle = () => phone.evaluate(() => new Promise((r) => setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(r)), 100)));
+  try {
+    for (const [width, height] of SHORT_PHONES) {
+      await phone.setViewportSize({ width, height });
+      const at = `${width}×${height}`;
+      // ホーム：文字の大きさ3つ × ふだん・5けたの日。数字は 下の タブより 上、台の はばの 中
+      for (const size of ['normal', 'large', 'xlarge']) {
+        for (const add of [0, 12000]) {
+          await phone.evaluate(
+            async ([sz, n]) => {
+              const s = await import('/src/lib/store.ts');
+              location.hash = 'records';
+              s.resetAll();
+              s.loginAs('s-yamada');
+              s.setTextSize('s-yamada', sz);
+              if (n > 0) {
+                s.recordSteps('s-yamada', n);
+                s.finishAdventure('s-yamada');
+              }
+              location.hash = 'home';
+            },
+            [size, add],
+          );
+          await phone.getByLabel('今日の歩数').getByText(add ? '15,210' : '1,790').first().waitFor({ state: 'visible' });
+          await settle();
+          const m = await phone.evaluate(() => {
+            const row = document.querySelector('[class*="leftSteps"]');
+            const range = document.createRange();
+            range.selectNodeContents(row);
+            const text = range.getBoundingClientRect();
+            const card = row.closest('section');
+            const inner = card.getBoundingClientRect().right - parseFloat(getComputedStyle(card).paddingRight);
+            const bar = document.querySelector('[data-next-hp] [data-hp-left]').getBoundingClientRect();
+            const hit = ['img[data-hero]', '[class*="pointWindow"]', '[class*="statusWindow"]', '[aria-label^="いまいる所"]'].filter((sel) => {
+              const o = document.querySelector(sel).getBoundingClientRect();
+              return bar.left < o.right - 1 && o.left < bar.right - 1 && bar.top < o.bottom - 1 && o.top < bar.bottom - 1;
+            });
+            return { over: row.getBoundingClientRect().bottom - document.querySelector('nav').getBoundingClientRect().top, wide: text.right - inner, hit };
+          });
+          const label = `${at}・${size}・${add ? '5けた' : 'ふだん'}`;
+          assert(m.over <= 2, `${label}：歩数が タブに ${Math.round(m.over)}px かくれる`);
+          assert(m.wide <= 0, `${label}：歩数が 台から ${Math.round(m.wide)}px はみ出す`);
+          assert(m.hit.length === 0, `${label}：次の敵の バーが 重なる（${m.hit}）`);
+        }
+      }
+      // 同意：ボタンを 押す 前に、見せないもの・いつでも やめられること まで 読める
+      await phone.evaluate(async () => {
+        const s = await import('/src/lib/store.ts');
+        s.resetAll();
+        location.hash = 'register-share';
+      });
+      const note = phone.getByText('いつでも やめられます');
+      await note.waitFor({ state: 'visible' });
+      await settle();
+      const gap = (await phone.getByRole('button', { name: '見せてよい' }).boundingBox()).y - (await note.boundingBox()).y - (await note.boundingBox()).height;
+      assert(gap >= 0, `${at}：同意の 説明が ボタンの下に ${Math.round(-gap)}px かくれる`);
+      const yes = await phone.getByRole('button', { name: '見せてよい' }).boundingBox();
+      const no = await phone.getByRole('button', { name: '今は見せない' }).boundingBox();
+      assert(Math.abs(yes.width - no.width) < 1 && Math.abs(yes.height - no.height) < 1, `${at}：2つの ボタンの 大きさが ちがう`);
+    }
+    // 歩行中：札が つぶれず、下の 案内まで 1画面に おさまる
+    await phone.evaluate(async () => {
+      const s = await import('/src/lib/store.ts');
+      s.resetAll();
+      s.loginAs('s-yamada');
+      location.hash = 'home';
+    });
+    await phone.getByLabel('今日の歩数').waitFor({ state: 'visible' });
+    await walkMotion(6, {}, phone);
+    const lock = phone.getByRole('dialog', { name: '歩きスマホ防止' });
+    await lock.waitFor({ state: 'visible' });
+    for (const [width, height] of SHORT_PHONES) {
+      await phone.setViewportSize({ width, height });
+      await settle();
+      const m = await lock.evaluate((el) => ({ hidden: el.scrollHeight - el.clientHeight, pill: el.firstElementChild.offsetHeight }));
+      assert(m.hidden <= 0, `${width}×${height}：歩行中の 画面が ${m.hidden}px はみ出す`);
+      assert(m.pill >= 44, `${width}×${height}：札が ${m.pill}px に つぶれる`);
+    }
+  } finally {
+    await phone.close();
+  }
+});
+
 // ---- まとめ ----
 await test('27 画面のエラー・警告が出ていない', async () => {
   const filtered = problems.filter((p) => !/favicon\.ico|fonts\.(googleapis|gstatic)/i.test(p));

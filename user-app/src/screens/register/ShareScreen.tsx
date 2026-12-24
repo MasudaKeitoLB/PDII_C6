@@ -28,6 +28,7 @@ export function ShareScreen() {
       onBack={() => navigate(step.prev)}
       progress={step.progress}
       footerBottom={6}
+      footerRow
       footer={
         <>
           <Button onClick={() => decide(true)}>見せてよい</Button>
@@ -37,7 +38,7 @@ export function ShareScreen() {
         </>
       }
     >
-      <Heading>
+      <Heading className={s.shareHeading}>
         歩いた記録を
         <br />
         見せてもよいですか？

@@ -2,8 +2,8 @@
 // 単体テスト（node --test）では 読めないので、game.ts や ほかの data/*.ts からは 読みこまない。
 // 絵が まだ無い敵は src が null になる。そのときは EnemySprite が その場で 絵を描く（ファイルを 読みに行かない）。
 
-import { AREAS } from './areas';
-import { ENEMIES, type EnemyDef, type EnemyId } from './enemies';
+import { AREAS } from './areas.ts';
+import { ENEMIES, type EnemyDef, type EnemyId } from './enemies.ts';
 
 const FILES = import.meta.glob<string>('../assets/sprite/enemy-*.svg', { eager: true, import: 'default' });
 

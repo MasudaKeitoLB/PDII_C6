@@ -14,6 +14,10 @@
   /* 歩きはじめ：急に 切りかえず、0.4秒で ふわっと 出す */
   animation: lock-in 0.4s ease-out both;
 }
+/* 短い画面でも 札や 文を つぶさない（たりない分は 下の @media で 余白を へらす） */
+.lock > * {
+  flex-shrink: 0;
+}
 @keyframes lock-in {
   from {
     opacity: 0;
@@ -66,5 +70,38 @@
   border-radius: var(--radius-card);
   background: var(--color-navy-2);
   font-size: 19px;
+  line-height: 1.35;
   font-weight: 700;
+}
+
+/* 短い スマホの 画面：上下の 余白だけ つめて、下の 案内まで 1画面に おさめる */
+@media (max-height: 720px) {
+  [data-screen='phone'] .lock {
+    padding-top: calc(var(--safe-top) + 16px);
+    padding-bottom: calc(var(--safe-bottom) + 16px);
+  }
+  [data-screen='phone'] .lock > [data-walk-scene] {
+    margin-top: 28px;
+  }
+  [data-screen='phone'] .headline {
+    margin-top: 26px;
+  }
+  [data-screen='phone'] .sub {
+    margin-block: 18px 16px;
+  }
+}
+@media (max-height: 610px) {
+  [data-screen='phone'] .lock > [data-walk-scene] {
+    margin-top: 14px;
+  }
+  [data-screen='phone'] .headline {
+    margin-top: 14px;
+    font-size: 30px;
+    line-height: 40px;
+  }
+  [data-screen='phone'] .sub {
+    margin-block: 10px 12px;
+    font-size: 20px;
+    line-height: 30px;
+  }
 }

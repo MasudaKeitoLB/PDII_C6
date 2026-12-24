@@ -114,10 +114,15 @@
   line-height: 1.2;
   color: var(--color-sumi-soft);
 }
+/* 数字は 1日おきに 1段 下げる。となりの日と くっつかないので、大きい 文字の まま 5けたでも 読める */
+.labels p:nth-child(even) .value {
+  margin-top: 26px;
+}
 .value {
-  margin-top: 5.9px;
-  font-size: 14px;
-  line-height: 1.2;
+  margin-top: 5px;
+  font-size: 17px;
+  line-height: 20px;
+  white-space: nowrap;
   font-weight: 700;
   color: var(--color-sumi);
   font-variant-numeric: tabular-nums;

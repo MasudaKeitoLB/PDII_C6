@@ -5,7 +5,6 @@
   justify-content: center;
   height: 104px;
   margin-top: 18px;
-  padding-bottom: 24px;
   border: var(--border-line) solid var(--color-line);
   border-radius: var(--radius-box);
   background: var(--color-white);

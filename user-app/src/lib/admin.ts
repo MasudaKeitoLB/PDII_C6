@@ -1,13 +1,13 @@
 // 管理者画面（M-15〜M-19）。施設のスタッフと ケアマネージャーは それぞれ専用のアカウントで入る。
 // 見られるのは、本人が共有に同意した利用者だけ（N-14）。ケアマネージャーには 担当の利用者だけを出す（M-16）。
 
-import { ADMIN_ENTRY_CODE, isAdminEntryCode } from './adminServer';
-import { addDays, ageOn, dayKey, lastDays, startOfDay } from './dates';
-import { caloriesKcal, distanceKm } from './health';
-import { OTHER_CARE_MANAGER_ID, SAMPLE_CARE_MANAGER_ID, SAMPLE_FACILITY_ID } from './sampleData';
-import type { AdminAccount, AppUser } from './types';
+import { ADMIN_ENTRY_CODE, isAdminEntryCode } from './adminServer.ts';
+import { addDays, ageOn, dayKey, lastDays, startOfDay } from './dates.ts';
+import { caloriesKcal, distanceKm } from './health.ts';
+import { OTHER_CARE_MANAGER_ID, SAMPLE_CARE_MANAGER_ID, SAMPLE_FACILITY_ID } from './sampleData.ts';
+import type { AdminAccount, AppUser } from './types.ts';
 
-export { matchesName } from './names';
+export { matchesName } from './names.ts';
 export { ADMIN_ENTRY_CODE, isAdminEntryCode };
 
 /** 運営者が発行した アカウント（デモ用。パスワードは確認用パネルに出す） */

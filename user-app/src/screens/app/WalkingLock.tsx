@@ -1,4 +1,4 @@
-import stepsIcon from '../../assets/icon/steps-small.svg';
+import stepsIcon from '../../assets/icon/steps-on-dark.svg';
 import { useAppState } from '../../flow/AppState';
 import { WalkScene } from './WalkScene';
 import s from './walking.module.css';
@@ -14,7 +14,7 @@ export function WalkingLock() {
   return (
     <div className={s.lock} role="dialog" aria-modal="true" aria-label="歩きスマホ防止">
       <p className={s.pill}>
-        <img src={stepsIcon} alt="" />
+        <img src={stepsIcon} width={28} height={28} alt="" />
         {/* 歩いている ↔ 止まった の 切りかえは 文字を やわらかく 入れかえる（key で 出なおす） */}
         <span key={walk} className={s.swap}>
           {stopping ? '止まりました' : '歩いています'}

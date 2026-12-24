@@ -3,7 +3,7 @@
 // 帯が まだ無い エリアは null。そのときは エリアの色で CSS の 道を描く（ファイルを 読みに行かない）。
 // 空の色は docs/世界観.md 7章「エリアごとの 色の 使い方」の 背景の 空から。
 
-import { AREAS } from './areas';
+import { AREAS } from './areas.ts';
 
 const FILES = import.meta.glob<string>('../assets/scene/walk-strip-area*.svg', { eager: true, import: 'default' });
 

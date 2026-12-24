@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import homeBg from '../../assets/scene/home-bg.svg';
 import homeBgXlarge from '../../assets/scene/home-bg-xlarge.svg';
 import hero from '../../assets/sprite/hero.svg';
@@ -16,6 +16,7 @@ import { Screen } from '../../components/Screen';
 import { StageScene, stageBackground } from '../../components/StageScene';
 import { ThreadDots } from '../../components/ThreadDots';
 import { useAppState, useUser } from '../../flow/AppState';
+import { useHomeFit } from '../../flow/useHomeFit';
 import { motionNoticeKind } from '../../lib/motionNotice';
 import { detectOs } from '../../lib/platform';
 import { dayKey, formatReceived, now } from '../../lib/dates';
@@ -23,6 +24,7 @@ import { enemySprite } from '../../data/enemySprites';
 import { stagePlaceAt } from '../../data/stages';
 import { ENEMY_NAMES, bossAt, enemyDef, levelProgress, nextEnemyHp, placeName, stepsToNextLevel, upcomingEnemy } from '../../lib/game';
 import { formatSteps } from '../../lib/health';
+import { SCENE_WIDTH, SKY_CROP, homeSceneHeight, numberEm } from '../../lib/homeFit';
 import type { EnemyId } from '../../lib/types';
 import s from './app.module.css';
 
@@ -70,6 +72,12 @@ export function HomeScreen() {
     });
   };
   const xl = user.textSize === 'xlarge';
+  // 短い スマホの 画面では 空を 切り、絵と まどを 上げて、今日の歩数の 台を スクロールせずに 見せる
+  const fit = useHomeFit(user.textSize);
+  const tight = fit === 'tight';
+  const raised = xl || tight;
+  // 更新の 時刻は、題が 2行に 折れて 数字を おし下げないよう、このときだけ 下の 目標の 行に 出す
+  const updatedBelow = raised;
   const today = now();
   const todaySteps = user.days[dayKey(today)] ?? 0;
   const goal = user.dailyGoalSteps;
@@ -79,22 +87,24 @@ export function HomeScreen() {
   const enemy = upcomingEnemy(user.game);
   // ボス（160×160）は ポイントの枠に 重ならないよう 小さくして出す（とても大きいときは さらに小さく）
   const big = enemyDef(enemy).kind === 'boss' || enemyDef(enemy).kind === 'ura';
-  const enemyScale = big ? (xl ? 0.6 : 0.75) : 1;
+  const enemyScale = big ? (raised ? 0.6 : 0.75) : 1;
   const enemyHeight = enemySprite(enemy).height * enemyScale;
   // いまいるエリアの名前と、ボスと戦っている間の のこりの歩数
   const place = placeName(user.game.pos);
   const boss = bossAt(user.game.pos);
-  const shift = xl ? -30 : 0; // とても大きいときは 絵を小さくして 数字と文字を優先する（H-01b 注記）
-  // 次の敵の HPバーと「あと ○歩」。ふつうは 頭の上。ボスと 文字が「とても大きい」ときは 頭の上に
+  const shift = raised ? -30 : 0; // とても大きいとき・画面が 短いときは 絵を小さくして 数字と文字を優先する（H-01b 注記）
+  // 次の敵の HPバーと「あと ○歩」。ふつうは 頭の上。ボスと 絵を 上げたとき（とても大きい・短い画面）は 頭の上に
   // 場所が ない（ポイントの枠に 重なる）ので 足もとの 下に 右を そろえて出す
   const hp = nextEnemyHp(user.game);
   const enemyX = OLD_ENEMY_X[enemy] ?? ENEMY_X;
   const enemyFootY = ENEMY_FOOT_Y + shift;
-  const hpAbove = !big && !xl;
+  const hpAbove = !big && !raised;
   const hpTone = big ? 'boss' : enemyDef(enemy).kind === 'rare' ? 'rare' : 'normal';
-  const windowTop = xl ? 269 : 311;
-  const sceneHeight = xl ? 404 : user.textSize === 'large' ? 441 : 436;
-  // いまいる エリアの 場面（背景・季節の ギミック・さわれる 目じるし）。とても大きいときは 地面を 30px 上げる
+  const windowTop = raised ? 269 : 311;
+  const sceneHeight = homeSceneHeight(fit, user.textSize);
+  // いちばん 大きい 数字。けたが 多い日も 台から はみ出さないよう、はばを CSS に 渡す
+  const bigNumber = formatSteps(reached ? todaySteps : left);
+  // いまいる エリアの 場面（背景・季節の ギミック・さわれる 目じるし）。絵を 上げるときは 地面も 30px 上げる
   const { stage, phase } = stagePlaceAt(user.game.pos);
   const groundY = GROUND_Y + shift;
 
@@ -103,19 +113,19 @@ export function HomeScreen() {
       title="ホーム（冒険）"
       tab="adventure"
       scene={
-        <FitScene width={393} height={sceneHeight}>
+        <FitScene width={SCENE_WIDTH} height={sceneHeight} cropTop={fit === 'full' ? 0 : SKY_CROP}>
           {/* 歩いている 間は 歩きスマホ防止の 下に なるので、目じるしを 押せなくし、動きも 止める */}
           <StageScene
             layout="home"
             stage={stage}
             phase={phase}
             seed={user.game.seed}
-            width={393}
+            width={SCENE_WIDTH}
             height={sceneHeight}
             groundY={groundY}
             skyY={SKY_Y}
             floorY={groundY + FLOOR_GAP}
-            bg={stageBackground(stage, xl ? homeBgXlarge : homeBg, shift)}
+            bg={stageBackground(stage, raised ? homeBgXlarge : homeBg, shift)}
             interactive={walk === 'idle'}
             paused={walk !== 'idle'}
           />
@@ -207,20 +217,14 @@ export function HomeScreen() {
           )}
         </section>
       )}
-      <section className={s.todayCard} aria-label="今日の歩数">
+      <section className={tight ? `${s.todayCard} ${s.todayTight}` : s.todayCard} aria-label="今日の歩数">
         <div className={s.todayHead}>
           <p className={s.todayTitle}>{reached ? '今日の目標を 達成しました' : '今日の目標まで あと'}</p>
-          {!xl && lastSync && <p className={s.updated}>{formatReceived(lastSync, today)} 更新</p>}
+          {!updatedBelow && lastSync && <p className={s.updated}>{formatReceived(lastSync, today)} 更新</p>}
         </div>
-        <p className={s.leftSteps}>
-          {reached ? (
-            <>
-              <img className={s.reachedStar} src={starIcon} alt="" />
-              {formatSteps(todaySteps)}
-            </>
-          ) : (
-            formatSteps(left)
-          )}
+        <p className={reached ? `${s.leftSteps} ${s.withStar}` : s.leftSteps} style={{ '--num-em': numberEm(bigNumber) } as CSSProperties}>
+          {reached && <img className={s.reachedStar} src={starIcon} alt="" />}
+          {bigNumber}
           <span className={s.leftUnit}> 歩</span>
         </p>
         <ProgressBar value={goal > 0 ? todaySteps / goal : 0} label={`目標 ${formatSteps(goal)}歩 のうち ${formatSteps(todaySteps)}歩`} className={s.todayBar} />
@@ -228,9 +232,11 @@ export function HomeScreen() {
           <p>
             今日 <strong>{formatSteps(todaySteps)}歩</strong>
           </p>
-          <p>
-            目標 <strong>{formatSteps(goal)}歩</strong>
-            {xl && lastSync && <span className={s.updatedInline}> {formatReceived(lastSync, today)} 更新</span>}
+          <p className={updatedBelow ? s.goalRow : undefined}>
+            <span>
+              目標 <strong>{formatSteps(goal)}歩</strong>
+            </span>
+            {updatedBelow && lastSync && <span className={s.updatedInline}> {formatReceived(lastSync, today)} 更新</span>}
           </p>
         </div>
       </section>
