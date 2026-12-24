@@ -107,13 +107,9 @@ test('formatReceived：月末・年末・うるう日・夏時間を またい�
   assert.equal(formatReceived(at(2026, 10, 31, 1, 0), at(2026, 11, 2, 23, 0)), '2日前');
 });
 
-test(
-  'formatReceived：端末の時計が 少し おくれていても「-1日前」に しない',
-  { todo: '見つけたバグ：受け取り日時（サーバーの時刻）が 端末の 日付より 先だと「-1日前」と 出る。0時の 前後は 数分の ずれで 起きる' },
-  () => {
-    assert.doesNotMatch(formatReceived(at(2026, 12, 26, 0, 1), at(2026, 12, 25, 23, 59)), /-/);
-  },
-);
+test('formatReceived：端末の時計が 少し おくれていても「-1日前」に しない', () => {
+  assert.equal(formatReceived(at(2026, 12, 26, 0, 1), at(2026, 12, 25, 23, 59)), '0:01');
+});
 
 test('ageOn：誕生日の 前の日・当日・次の日', () => {
   const birthday = { year: 1947, month: 5, day: 3 };
