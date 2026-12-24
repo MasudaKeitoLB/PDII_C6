@@ -73,7 +73,9 @@ function migrateV1(): AppUser[] {
     const b = u.birthday as AppUser['birthday'] | undefined;
     if (typeof u.id !== 'string' || typeof u.name !== 'string' || !b || typeof b.year !== 'number') return [];
     const agreed = Boolean((u.shareConsent as { agreed?: boolean } | undefined)?.agreed);
-    const at = typeof u.registeredAt === 'string' ? u.registeredAt : new Date().toISOString();
+    // 登録した日時が 読めない ときは 今にする（日時に ならない値を そのまま 使うと、読みこみが 止まって アプリが 開かない）
+    const registered = Date.parse(String(u.registeredAt));
+    const at = Number.isNaN(registered) ? new Date() : new Date(registered);
     const profile: Profile = {
       name: u.name,
       birthday: b,
@@ -84,7 +86,7 @@ function migrateV1(): AppUser[] {
       weightKg: typeof u.weightKg === 'number' ? u.weightKg : 52,
       dailyGoalSteps: typeof u.dailyGoalSteps === 'number' ? u.dailyGoalSteps : 5000,
     };
-    return [newAppUser(profile, agreed, new Date(at), u.id)];
+    return [newAppUser(profile, agreed, at, u.id)];
   });
 }
 

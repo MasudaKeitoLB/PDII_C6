@@ -388,14 +388,13 @@ test('v1 から：こわれた 人は とばす。一覧で ない 値でも 開
   assert.deepEqual(none.getStore().users, []);
 });
 
-test(
-  'v1 から：登録日時が こわれていても アプリは 開ける',
-  { todo: '見つけたバグ（低）：v1 の registeredAt が 日時で ない 文字だと 読みこみ中に RangeError に なり、アプリが 開かない' },
-  async () => {
-    const again = await loadV1([{ ...V1_USER, registeredAt: 'こわれた' }], null);
+test('v1 から：登録日時が こわれていても アプリは 開ける', async () => {
+  for (const registeredAt of ['こわれた', '', null, undefined, 5e20]) {
+    const again = await loadV1([{ ...V1_USER, registeredAt }], null);
     assert.equal(again.getStore().users.length, 1);
-  },
-);
+    assert.ok(!Number.isNaN(Date.parse(again.getStore().users[0].registeredAt)));
+  }
+});
 
 // ---------- サーバーの 記録の 取りこみ ----------
 
