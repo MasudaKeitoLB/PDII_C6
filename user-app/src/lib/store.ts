@@ -212,9 +212,10 @@ export function registerAppUser(profile: Profile, agreed: boolean, at: Date = cu
 }
 
 /** サーバーに ある人を この端末に 取りこんで ログインする（別の端末で 登録した人が 入るとき）。同じ人が この端末に いれば 歩数とゲームを 合わせる */
-export function adoptServerUser(pulled: PulledUser): AppUser {
+export function adoptServerUser(pulled: PulledUser, at: Date = currentTime()): AppUser {
   const local = findUser(pulled.userId);
-  const user = userFromPulled(pulled, local, { facilityId: SAMPLE_FACILITY_ID, careManagerId: SAMPLE_CARE_MANAGER_ID });
+  // 別の端末で 歩いた分を 合わせて 今日の 目標に 届いていれば、ここで スタンプを 押す（S-15）
+  const user = pressStamp(userFromPulled(pulled, local, { facilityId: SAMPLE_FACILITY_ID, careManagerId: SAMPLE_CARE_MANAGER_ID }), at);
   const users = local ? state.users.map((u) => (u.id === user.id ? user : u)) : [...state.users, user];
   commit({ ...state, users, sessionUserId: user.id });
   return user;

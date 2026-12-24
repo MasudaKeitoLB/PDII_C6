@@ -7,7 +7,7 @@ import { GACHA_COST, gachaResult } from './gacha.ts';
 import { STEPS_PER_ENEMY, normalizeGame } from './game.ts';
 import { reachedOn } from './goalDays.ts';
 import { playOf, pointBalance } from './play.ts';
-import { adoptServerGoal, drawGacha, findUser, finishAdventure, recordSteps, registerAppUser, resetAll, setGoal } from './store.ts';
+import { adoptServerGoal, adoptServerUser, drawGacha, findUser, finishAdventure, recordSteps, registerAppUser, resetAll, setGoal } from './store.ts';
 
 const DAY1 = new Date(2026, 11, 24, 9, 0);
 const DAY2 = addDays(DAY1, 1);
@@ -48,27 +48,50 @@ test('目標を 上げても 過ぎた日の スタンプと 達成は 残る。
   assert.equal(reachedOn(me(), K2), true, '下げた日は もう 届いているので その場で 押す');
 });
 
+test('別の端末で 歩いた分を 合わせて 今日の 目標に 届いたら スタンプを 押す（そのあと 目標を 上げても 消えない）', () => {
+  recordSteps(id, 1000, DAY1);
+  const u = me();
+  adoptServerUser(
+    {
+      userId: id,
+      registeredAt: u.registeredAt,
+      lastReceivedAt: DAY1.toISOString(),
+      facilityId: null,
+      careManagerId: null,
+      profile: { name: u.name, birthday: '1950-04-01', letter: u.letter, nickname: u.nickname, gender: u.gender, heightCm: u.heightCm, weightKg: u.weightKg, dailyGoalSteps: 3000, textSize: 'normal' },
+      shares: {},
+      days: [{ date: K1, mine: 1000, total: 3200 }],
+      game: null,
+    },
+    DAY1,
+  );
+  assert.equal(me().days[K1], 3200);
+  setGoal(id, 5000, DAY1);
+  assert.deepEqual([reachedOn(me(), K1), Object.keys(playOf(me()).stamps)], [true, [K1]]);
+});
+
 test('その日の 目標は 歩きはじめに 残し、あとから 歩いても 書きかえない', () => {
   recordSteps(id, 100, DAY2);
   assert.equal(me().dayGoals?.[K2], 3000);
 });
 
 test('歩くと 落としものが 手に入り、成果の 分と 記録が 合う。見おわると 成果から 消えて ものは 残る', () => {
-  // 落としものの 表が かわっても 動くように、出るまで 歩く
+  // 出会いは 人ごとに ちがうので、目標（3,000歩）に 届いて 落としものが 出るまで 歩く
   let walked = 0;
-  while (playOf(me()).gains.length === 0 && walked < 100_000) {
+  while ((playOf(me()).gains.length === 0 || walked < 3000) && walked < 100_000) {
     recordSteps(id, STEPS_PER_ENEMY, DAY1);
     walked += STEPS_PER_ENEMY;
   }
   const { gains } = playOf(me());
-  assert.equal(gains.length, 1);
-  assert.deepEqual(me().game.pending?.drops, [gains[0].id]);
+  assert.ok(gains.length > 0);
+  const ids = gains.map((g) => g.id);
+  assert.deepEqual(me().game.pending?.drops, ids);
   // 保存して 読みなおしても 成果の 落としものと スタンプは 消えない
   const saved = normalizeGame(JSON.parse(JSON.stringify(me().game)));
-  assert.deepEqual([saved.pending?.drops, saved.pending?.stamps], [[gains[0].id], 1]);
+  assert.deepEqual([saved.pending?.drops, saved.pending?.stamps], [ids, 1]);
   finishAdventure(id);
   assert.equal(me().game.pending, null);
-  assert.equal(playOf(me()).gains.length, 1);
+  assert.deepEqual(playOf(me()).gains, gains);
 });
 
 test('ガチャ：同じ しるしで 2回 呼んでも 1回だけ 引く。足りなければ 引けない', () => {
@@ -80,7 +103,9 @@ test('ガチャ：同じ しるしで 2回 呼んでも 1回だけ 引く。足�
   const drops = playOf(me()).gains.length;
   drawGacha(id, 'one', DAY1);
   drawGacha(id, 'one', DAY1);
-  assert.equal(pointBalance(me()), had - GACHA_COST);
+  const result = gachaResult(playOf(me()), 'one');
+  assert.ok(result);
+  // 落としもので もう 持っていた ものなら、その分 もどる
+  assert.equal(pointBalance(me()), had - GACHA_COST + result.refund);
   assert.equal(playOf(me()).gains.length, drops + 1);
-  assert.ok(gachaResult(playOf(me()), 'one'));
 });
