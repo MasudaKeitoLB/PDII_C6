@@ -1830,6 +1830,74 @@ await test('63 歩きスマホ防止を 外す：キーボードの 長押し・
   }
 });
 
+// ---- 重ねて出す 窓と キーボード・こわれた 記録（L-04）----
+console.log('重ねて出す 窓・こわれた 記録');
+
+const insideDialog = () => page.evaluate(() => Boolean(document.activeElement?.closest('[role="dialog"]')));
+
+await test('64 誕生日の 一覧：Tab・Shift+Tab で 後ろの画面に 出ない。Escape で 閉じると 開いた ボタンに もどる', async () => {
+  await reset();
+  await go('register-birthday');
+  for (const part of ['year', 'month', 'day']) {
+    const opener = page.locator(`[id$="-${part}"]`);
+    await opener.click();
+    const sheet = page.getByRole('dialog', { name: /選んでください/ });
+    await sheet.waitFor({ state: 'visible' });
+    // 閉じる から うしろへ もどると さいごの 選ぶ もの、そこから 進むと 閉じる
+    await sheet.getByRole('button', { name: '閉じる' }).focus();
+    await page.keyboard.press('Shift+Tab');
+    assert(await sheet.getByRole('radio').last().evaluate((e) => e === document.activeElement), `${part}：Shift+Tab で さいごに 回らない`);
+    await page.keyboard.press('Tab');
+    assert(await sheet.getByRole('button', { name: '閉じる' }).evaluate((e) => e === document.activeElement), `${part}：Tab で はじめに 回らない`);
+    // 窓の外に 位置が 出てしまっても、次の Tab で もどる
+    await page.evaluate(() => document.activeElement.blur());
+    await page.keyboard.press('Tab');
+    assert(await insideDialog(), `${part}：Tab で 後ろの 画面に 出た`);
+    await page.keyboard.press('Escape');
+    await sheet.waitFor({ state: 'detached' });
+    await page.waitForFunction((p) => document.activeElement?.id.endsWith(`-${p}`), part);
+  }
+});
+
+await test('65 確認の窓：押せない ボタンが あっても、押せる ものだけを Tab が 回る。歩いている間は 上の ロックに 移れる', async () => {
+  await reset();
+  await enterSample();
+  await go('me-share-stop');
+  const box = dialog('見せるのをやめる確認');
+  await box.waitFor({ state: 'visible' });
+  const buttons = box.getByRole('button');
+  const last = (await buttons.count()) - 1;
+  assert(last >= 1, 'ボタンが 2つ ない');
+  await buttons.nth(last).evaluate((e) => (e.disabled = true));
+  await buttons.nth(last - 1).focus();
+  await page.keyboard.press('Tab');
+  assert(await insideDialog(), '押せない ボタンの 前から 外へ 出た');
+  await buttons.nth(last).evaluate((e) => (e.disabled = false));
+  await walkMotion(6);
+  await dialog('歩きスマホ防止').waitFor({ state: 'visible' });
+  // ロックの 下に ある 窓は、Tab も Escape も 受けとらない
+  await page.locator('[role="dialog"][aria-label="歩きスマホ防止"] button').focus();
+  await page.evaluate(() => window.addEventListener('keydown', (e) => (window.__tabTaken = e.defaultPrevented), { once: true }));
+  await page.keyboard.press('Tab');
+  assert((await page.evaluate(() => window.__tabTaken)) === false, 'ロックの 下の 窓が Tab を 取っている');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(100);
+  assert((await page.locator('[aria-label="見せるのをやめる確認"]').count()) === 1, 'ロックの 下の 窓が 閉じた');
+  await dialog('歩きスマホ防止').waitFor({ state: 'detached', timeout: 10000 });
+});
+
+await test('66 歩数の精度の 記録に こわれた 行が 混じっていても、画面が 開き、正しい 行だけ 出る', async () => {
+  await reset();
+  await page.evaluate(() => {
+    const ok = { at: '2026-11-06T01:00:00.000Z', carry: 'pocket', actual: 100, counts: { A: 102, B: 100, C: 90 } };
+    localStorage.setItem('hoho.check.stepTrials', JSON.stringify([null, {}, { at: 'x', carry: 'hand', actual: 5 }, ok]));
+  });
+  await go('check-steps');
+  await visible(page.getByRole('cell', { name: 'ポケット' }), '正しい 行');
+  assert((await page.locator('tbody tr').count()) === 1, 'こわれた 行が 出ている');
+  await btn('記録を消す').click();
+});
+
 // ---- まとめ ----
 await test('27 画面のエラー・警告が出ていない', async () => {
   const filtered = problems.filter((p) => !/favicon\.ico|fonts\.(googleapis|gstatic)/i.test(p));
