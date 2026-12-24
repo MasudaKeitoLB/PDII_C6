@@ -75,6 +75,7 @@ interface ServerUser {
   shares: Args;
   game: Args | null;
   goalChangedAt: string | null;
+  profileChangedAt: string;
   /** この端末から 届いた 日ごとの歩数 */
   mine: Record<string, number>;
   /** ほかの 端末で 歩いた分 */
@@ -132,7 +133,7 @@ class FakeServer {
       shares: u.shares,
       game: u.game,
       goalChangedAt: u.goalChangedAt,
-      profileChangedAt: null,
+      profileChangedAt: u.profileChangedAt,
       days: dates.map((date) => ({ date, mine: u.mine[date] ?? 0, total: (u.mine[date] ?? 0) + (u.others[date] ?? 0) })),
       lastReceivedAt: RECEIVED,
     };
@@ -148,6 +149,7 @@ class FakeServer {
           shares: { ...args.p_shares },
           game: args.p_game,
           goalChangedAt: null,
+          profileChangedAt: args.p_registered_at,
           mine: {},
           others: {},
         });
@@ -174,8 +176,16 @@ class FakeServer {
     if (name === 'hoho_push_changes') {
       for (const c of args.p_changes as Args[]) {
         if (c.type === 'day') u.mine[c.date] = Math.max(u.mine[c.date] ?? 0, c.steps);
-        if (c.type === 'share') u.shares[c.target] = { agreed: c.agreed, changedAt: c.changedAt };
-        if (c.type === 'profile') Object.assign(u.profile, c.profile);
+        if (c.type === 'share') {
+          // 新しい ほうを 残す。同じ 時刻なら「見せない」ほう
+          const had = u.shares[c.target];
+          const diff = Date.parse(c.changedAt) - Date.parse(had?.changedAt ?? 0);
+          if (!had || diff > 0 || (diff === 0 && !c.agreed)) u.shares[c.target] = { agreed: c.agreed, changedAt: c.changedAt };
+        }
+        if (c.type === 'profile' && Date.parse(c.changedAt) >= Date.parse(u.profileChangedAt)) {
+          Object.assign(u.profile, c.profile);
+          u.profileChangedAt = c.changedAt;
+        }
         if (c.type === 'game' && c.game.totalSteps >= (u.game?.totalSteps ?? 0)) u.game = c.game;
         if (c.type === 'goal' && (u.goalChangedAt === null || Date.parse(c.changedAt) > Date.parse(u.goalChangedAt))) {
           u.profile.dailyGoalSteps = c.dailyGoalSteps;
@@ -198,6 +208,7 @@ class FakeServer {
       shares: { facility: { agreed: true, changedAt: '2026-11-01T00:00:00.000Z' } },
       game: null,
       goalChangedAt: null,
+      profileChangedAt: '2026-11-01T00:00:00.000Z',
       mine: {},
       others: {},
       ...over,
@@ -582,32 +593,48 @@ test('合言葉を 知らないと 言われたら 送るのを やめ、記録�
   assert.equal(local(user.id).days[TODAY], 150);
 });
 
-test(
-  '合言葉が 使えない 間に「見せるのを やめた」ことは、入りなおした あとで サーバーに 届く（N-14）',
-  { todo: '見つけたバグ（高）：合言葉が 使えない 間の 共有の 変更は 送る 列に 積まれず、入りなおしても 送られない。画面は「見せていない」のに 管理者には 見えつづける' },
-  async () => {
-    const user = await tokenLost();
-    store.setShare(user.id, 'facility', false);
-    await sync.reconnectAfterLocalLogin(local(user.id), CREDENTIALS);
-    await sync.flush();
-    assert.equal(local(user.id).shares.facility.agreed, false);
-    assert.equal(onServer(user.id).shares.facility.agreed, false);
-  },
-);
+test('合言葉が 使えない 間に「見せるのを やめた」ことは、入りなおした あとで サーバーに 届く（N-14）', async () => {
+  const user = await tokenLost();
+  await advance(1000);
+  store.setShare(user.id, 'facility', false);
+  await sync.reconnectAfterLocalLogin(local(user.id), CREDENTIALS);
+  await sync.flush();
+  assert.equal(local(user.id).shares.facility.agreed, false);
+  assert.equal(onServer(user.id).shares.facility.agreed, false);
+});
 
-test(
-  '合言葉が 使えない 間に かえた 目標と プロフィールは、入りなおした あとで サーバーに 届く',
-  { todo: '見つけたバグ（中）：目標・プロフィール・文字の大きさの 変更も 同じく 送られないまま になる' },
-  async () => {
-    const user = await tokenLost();
-    store.setGoal(user.id, 6000);
-    store.updateProfile(user.id, { nickname: 'みーちゃん' });
-    await sync.reconnectAfterLocalLogin(local(user.id), CREDENTIALS);
-    await sync.flush();
-    assert.equal(onServer(user.id).profile.dailyGoalSteps, 6000);
-    assert.equal(onServer(user.id).profile.nickname, 'みーちゃん');
-  },
-);
+test('合言葉が 使えない 間に かえた 目標と プロフィールと 文字の大きさは、入りなおした あとで サーバーに 届く', async () => {
+  const user = await tokenLost();
+  await advance(1000);
+  store.setGoal(user.id, 6000);
+  store.updateProfile(user.id, { nickname: 'みーちゃん' });
+  store.setTextSize(user.id, 'xlarge');
+  await sync.reconnectAfterLocalLogin(local(user.id), CREDENTIALS);
+  await sync.flush();
+  assert.equal(onServer(user.id).profile.dailyGoalSteps, 6000);
+  assert.equal(onServer(user.id).profile.nickname, 'みーちゃん');
+  assert.equal(onServer(user.id).profile.textSize, 'xlarge');
+});
+
+test('合言葉が 使えない 間に 変えたことは、別の端末で そのあとに 変えたことを 上書きしない', async () => {
+  const user = await tokenLost();
+  await advance(1000);
+  store.setShare(user.id, 'facility', false);
+  store.setGoal(user.id, 6000);
+  store.updateProfile(user.id, { nickname: 'みーちゃん' });
+  await advance(60_000);
+  const later = new Date().toISOString();
+  const u = onServer(user.id);
+  u.shares.facility = { agreed: true, changedAt: later };
+  Object.assign(u.profile, { dailyGoalSteps: 3000, nickname: 'たかちゃん' });
+  Object.assign(u, { goalChangedAt: later, profileChangedAt: later });
+  await advance(1000);
+  await sync.reconnectAfterLocalLogin(local(user.id), CREDENTIALS);
+  await sync.flush();
+  assert.equal(u.shares.facility.agreed, true);
+  assert.equal(u.profile.dailyGoalSteps, 3000);
+  assert.equal(u.profile.nickname, 'たかちゃん');
+});
 
 // ---------- サーバーで ログイン ----------
 

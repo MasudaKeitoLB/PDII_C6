@@ -200,6 +200,35 @@ test('合言葉を 受けつけない人は 送らずに 歩数だけ 数えて�
   assert.deepEqual({ ...items[0].body, at: undefined }, { type: 'day', date: '2026-12-04', steps: 10, at: undefined });
 });
 
+test('合言葉が 使えない 間の 見せる相手・目標・プロフィールの 変更は、項目ごとに 1件だけ ためておく（N-14）', () => {
+  const user = makeUser();
+  trackRegister(user);
+  markRegistered(user.id);
+  setAccountState(user.id, 'invalid');
+  for (let i = 0; i < 20; i++) {
+    trackShare(user.id, 'facility', i % 2 === 0, `2026-12-04T00:00:${String(i).padStart(2, '0')}.000Z`);
+    trackGoal(user.id, 3000 + i, `2026-12-04T00:00:${String(i).padStart(2, '0')}.000Z`);
+    trackProfile({ ...user, nickname: `${i}` });
+  }
+  const items = getSyncData().outbox;
+  assert.deepEqual(items.map((x) => x.body.type).sort(), ['goal', 'profile', 'share']);
+  const share = items.find((x) => x.body.type === 'share')?.body;
+  assert.ok(share && share.type === 'share' && share.agreed === false);
+  // 入りなおすと、ためた分を 送れるように なる
+  adoptAccount(user.id, newToken(), {});
+  assert.equal(takeBatch(getSyncData().outbox, user.id).length, 3);
+});
+
+test('登録を 拒まれた人の 変更は ためない（送る先が ない）', () => {
+  const user = makeUser();
+  trackRegister(user);
+  setAccountState(user.id, 'rejected');
+  trackShare(user.id, 'facility', false, '2026-12-04T00:00:00.000Z');
+  trackGoal(user.id, 3000, '2026-12-04T00:00:00.000Z');
+  trackProfile(user);
+  assert.equal(getSyncData().outbox.length, 0);
+});
+
 test('登録を 拒まれた人は 送らない', () => {
   const user = makeUser();
   trackRegister(user);

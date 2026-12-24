@@ -127,6 +127,17 @@ function tracked(userId: string): Account | null {
   return a && a.state === 'active' ? a : null;
 }
 
+/**
+ * 変えたことを ためておく利用者か（見せる相手・目標・プロフィール）。
+ * 合言葉が 使えない間（invalid）に 変えたことも ためて、入りなおしたあとで 送る。ためないと、画面では「見せていない」のに
+ * 管理者には 見えつづける（N-14）。項目ごとに 1件だけなので、入りなおさなくても ふえつづけない。
+ * 登録を 拒まれた人・サーバーに つないだことの ない人の分は、送る先が ないので ためない
+ */
+function keepsChanges(userId: string): boolean {
+  const a = data.accounts[userId];
+  return a !== undefined && a.state !== 'rejected';
+}
+
 function queue(userId: string, body: ChangeBody, urgent = false) {
   save({ ...data, outbox: upsertItem(data.outbox, userId, body) });
   notify(urgent);
@@ -180,13 +191,13 @@ export function trackGame(user: AppUser, at: Date = new Date()): void {
 }
 
 export function trackProfile(user: AppUser, at: Date = new Date()): void {
-  if (!tracked(user.id)) return;
+  if (!keepsChanges(user.id)) return;
   queue(user.id, { type: 'profile', profile: toWireProfilePatch(user), changedAt: at.toISOString() });
 }
 
 /** 目標歩数の変更（プロフィールとは 別の 1件。changedAt は 端末で 変えた日時） */
 export function trackGoal(userId: string, dailyGoalSteps: number, changedAt: string): void {
-  if (!tracked(userId)) return;
+  if (!keepsChanges(userId)) return;
   queue(userId, { type: 'goal', dailyGoalSteps, changedAt });
 }
 
@@ -201,7 +212,7 @@ export function hasPendingGoal(userId: string): boolean {
 }
 
 export function trackShare(userId: string, target: ShareTarget, agreed: boolean, changedAt: string): void {
-  if (!tracked(userId)) return;
+  if (!keepsChanges(userId)) return;
   queue(userId, { type: 'share', target, agreed, changedAt });
 }
 
