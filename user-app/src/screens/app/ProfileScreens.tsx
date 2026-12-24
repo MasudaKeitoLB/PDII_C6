@@ -9,6 +9,7 @@ import { TextField } from '../../components/TextField';
 import { useAppState, useUser } from '../../flow/AppState';
 import type { RouteId } from '../../flow/routes';
 import { logoutAppUser, updateProfile } from '../../lib/store';
+import { logoutFromServer } from '../../lib/sync';
 import screens from '../screens.module.css';
 import s from './me.module.css';
 
@@ -49,6 +50,8 @@ export function ProfileScreen() {
                   onClick={() => {
                     logoutAppUser();
                     navigate('start');
+                    // 残りを 送ってから、合言葉と この端末の 記録を 消す（サーバーに つながらない設定では 記録が ここにしか ないので 消さない）
+                    logoutFromServer(user.id);
                   }}
                 >
                   ログアウトする
