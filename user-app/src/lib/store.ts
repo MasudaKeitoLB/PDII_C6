@@ -347,9 +347,16 @@ export function fillSampleHistory(id: string, at: Date = currentTime()): void {
 }
 
 /** この端末に保存したデータを すべて消して、サンプルだけに もどす */
+const resetHooks = new Set<() => void>();
+/** 「はじめの状態に もどす」ときに いっしょに 消す ものを 足す（広告・特典・歩く力の 記録の 見本など） */
+export function onReset(hook: () => void): void {
+  resetHooks.add(hook);
+}
+
 export function resetAll(at: Date = currentTime()): void {
   removeKey(OLD_USERS_KEY);
   removeKey(OLD_SESSION_KEY);
   clearSyncData();
+  resetHooks.forEach((hook) => hook());
   commit({ version: 2, users: buildSampleUsers(at), sessionUserId: null, adminSessionId: null, sampleDay: dayKey(at) });
 }

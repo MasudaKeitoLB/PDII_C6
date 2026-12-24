@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
+import { WALK_TEST_KINDS } from '../../src/lib/walktest.ts';
 import { migrationSql, openDb } from './harness.mjs';
 
 const PW = 'mihon-no-aikotoba-1';
@@ -160,7 +161,11 @@ test('入力の 上限', async () => {
   assert.equal((await save(user, { results: { 'up-and-go': 300 }, note: null })).status, 'ok');
 });
 
-test('種類は 表に 1行 足せば ふやせる', async () => {
+test('種類は 表に 1行 足せば ふやせる。画面側の 表と そろっている', async () => {
+  assert.deepEqual(
+    await s.rows('select id, max_seconds as max from hoho.walk_test_kinds order by id'),
+    WALK_TEST_KINDS.map((k) => ({ id: k.id, max: k.maxSeconds })).sort((a, b) => (a.id < b.id ? -1 : 1)),
+  );
   const user = await person();
   await s.db.exec(`insert into hoho.walk_test_kinds (id, max_seconds) values ('mihon', 60)`);
   assert.equal((await save(user, { results: { mihon: 30 } })).status, 'ok');

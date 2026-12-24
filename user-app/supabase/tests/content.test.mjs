@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, beforeEach, test } from 'node:test';
+import { checkContent } from '../../src/lib/content.ts';
 import { migrationSql, openDb } from './harness.mjs';
 
 const FILE = '20261226110000_hoho_content.sql';
@@ -182,14 +183,21 @@ test('入力の 上限：長すぎる・足りない・決まりに ない も�
     ['ad', [AD]],
   ];
   for (const [kind, body] of bad) {
-    assert.equal((await save(kind, body)).status, 'invalid', `${kind} ${JSON.stringify(body).slice(0, 160)}`);
+    const name = `${kind} ${JSON.stringify(body).slice(0, 160)}`;
+    assert.equal((await save(kind, body)).status, 'invalid', name);
+    // 画面側の 確かめ方も 同じ 答えに なる（余分な 項目が 大きい ときだけは、画面側は 捨てて 通す）
+    if (kind !== 'news' && !('extra' in body)) assert.equal(checkContent(kind, body).ok, false, `画面側：${name}`);
   }
   const ok = [
     ['ad', { ...AD, title: 'あ'.repeat(30), text: `${'あ'.repeat(59)}\n${'い'.repeat(60)}`, url: null }],
     ['coupon', { ...COUPON, stock: null, how: '' }],
     ['quest', { ...QUEST, goal: 'days', count: 7, points: 0, item: 'hat-sakura' }],
   ];
-  for (const [kind, body] of ok) assert.equal((await save(kind, body)).status, 'ok', kind);
+  for (const [kind, body] of ok) {
+    const reply = await save(kind, body);
+    assert.equal(reply.status, 'ok', kind);
+    assert.deepEqual(checkContent(kind, body), { ok: true, body: reply.item.draft }, `画面側：${kind}`);
+  }
 });
 
 test('決まった 項目だけを 残す（余分な 項目は 捨てる）', async () => {
@@ -203,7 +211,10 @@ test('リンクは https だけ', async () => {
     'https://', 'https://localhost', 'https://192.168.0.1/', 'https://user:pw@example.com/', 'https://example.com@evil.example/', 'https://example.com\\@evil.example',
     'https://exa mple.com', 'https://example.com/"onclick="x', 'https://example.com/<b>', 'https://例え.jp/', 'https://-a.com', ' https://example.com/\u200b', `https://example.com/${'a'.repeat(300)}`,
   ];
-  for (const url of bad) assert.equal((await save('ad', { ...AD, url })).status, 'invalid', url);
+  for (const url of bad) {
+    assert.equal((await save('ad', { ...AD, url })).status, 'invalid', url);
+    assert.equal(checkContent('ad', { ...AD, url }).ok, false, `画面側：${url}`);
+  }
   for (const url of ['https://example.com', 'https://www.example.co.jp/a/b?x=1&y=%E3%81%82#z', 'https://example.com:8443/']) {
     assert.equal((await save('ad', { ...AD, url })).item?.draft.url, url);
   }
