@@ -16,7 +16,9 @@ import {
   markRegistered,
   onQueued,
   hasPendingGoal,
+  removeAccount,
   setAccountState,
+  setLeaving,
   trackGame,
   trackGoal,
   trackProfile,
@@ -295,4 +297,60 @@ test('trackGoal：サーバーに 送らない人（拒まれた・知らない�
   trackGoal(user.id, 6000, '2026-12-18T01:00:00.000Z');
   trackGoal(newUuid(), 6000, '2026-12-18T01:00:00.000Z');
   assert.equal(getSyncData().outbox.length, before);
+});
+
+test('removeAccount：その人の 合言葉・送る変更・この端末の歩数だけを 消す（ほかの人と 端末の ID は 残す）', () => {
+  const a = makeUser();
+  const b = makeUser({ name: '佐藤 一郎' });
+  trackRegister(a);
+  trackRegister(b);
+  trackSteps(a.id, '2026-12-20', 300);
+  trackSteps(b.id, '2026-12-20', 500);
+  trackProfile({ ...a, nickname: 'はなちゃん' });
+  const deviceId = getSyncData().deviceId;
+
+  removeAccount(a.id);
+
+  const data = getSyncData();
+  assert.equal(getAccount(a.id), null);
+  assert.equal(a.id in data.localDays, false);
+  assert.equal(data.outbox.some((x) => x.userId === a.id), false);
+  assert.ok(getAccount(b.id));
+  assert.deepEqual(data.localDays[b.id], { '2026-12-20': 500 });
+  assert.ok(data.outbox.some((x) => x.userId === b.id));
+  assert.equal(data.deviceId, deviceId);
+  assert.equal(data.v, 1);
+  // 消したあとは 追いかけない
+  assert.equal(isTracked(a.id), false);
+  trackSteps(a.id, '2026-12-20', 100);
+  assert.equal(getSyncData().outbox.some((x) => x.userId === a.id), false);
+});
+
+test('removeAccount：知らない人を 消しても 何も かわらない', () => {
+  const user = makeUser();
+  trackRegister(user);
+  const before = getSyncData();
+  removeAccount(newUuid());
+  assert.equal(getSyncData(), before);
+});
+
+test('setLeaving：ログアウトした しるしを つけても、残りは 送れるまま のこる。入りなおすと 外れる（C-03）', () => {
+  const user = makeUser();
+  trackRegister(user);
+  markRegistered(user.id);
+  trackSteps(user.id, '2026-12-20', 300);
+  assert.equal(getAccount(user.id)?.leaving, false);
+  const token = getAccount(user.id)?.token;
+
+  setLeaving(user.id, true);
+  assert.equal(getAccount(user.id)?.leaving, true);
+  assert.equal(getAccount(user.id)?.token, token);
+  assert.equal(isTracked(user.id), true);
+  assert.ok(getSyncData().outbox.some((x) => x.userId === user.id));
+
+  setLeaving(user.id, false);
+  assert.equal(getAccount(user.id)?.leaving, false);
+  setLeaving(user.id, true);
+  adoptAccount(user.id, newToken(), {});
+  assert.equal(getAccount(user.id)?.leaving, false);
 });

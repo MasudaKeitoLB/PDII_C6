@@ -132,6 +132,10 @@ function createFakeServer() {
       const u = users.get(t.userId);
       return { status: 'ok', dailyGoalSteps: u.profile.dailyGoalSteps, goalChangedAt: u.goalChangedAt ?? null };
     },
+    hoho_revoke_token(a) {
+      tokens.delete(a.p_token);
+      return { status: 'ok' };
+    },
   };
 
   return {
@@ -415,21 +419,77 @@ await test('08 ログインのとき つながらなければ「つながりま�
   await D.context.close();
 });
 
-await test('09 この端末に 記録が ある人は、サーバーを 呼ばずに ログインできる', async () => {
-  // A は 登録した端末：ログアウトして もう一度 入る
-  await A.go('me-profile');
-  await A.page.getByRole('button', { name: /ログアウトする$/ }).first().click();
-  await A.page.getByRole('dialog', { name: 'ログアウトの確認' }).getByRole('button', { name: 'ログアウトする', exact: true }).click();
-  await A.waitHash('start');
+// ---- ログアウト ----
+const logout = async (dev) => {
+  await dev.go('me-profile');
+  await dev.page.getByRole('button', { name: /ログアウトする$/ }).first().click();
+  await dev.page.getByRole('dialog', { name: 'ログアウトの確認' }).getByRole('button', { name: 'ログアウトする', exact: true }).click();
+  await dev.waitHash('start');
+};
+/** この端末に 残っている 利用者（サンプルは のぞく）の数と、合言葉の数 */
+const left = (dev) =>
+  dev.page.evaluate(() => ({
+    users: JSON.parse(localStorage.getItem('hoho.v2') ?? '{}').users?.filter((u) => !u.sample).length ?? 0,
+    tokens: Object.keys(JSON.parse(localStorage.getItem('hoho.sync.v1') ?? '{}').accounts ?? {}).length,
+  }));
+const isEmpty = async (dev) => {
+  const n = await left(dev);
+  return n.users === 0 && n.tokens === 0;
+};
+
+await test('09 ログアウトすると 合言葉を 失効させ、この端末の 記録を 消す。次は サーバーから 取りこんで 入る（C-03）', async () => {
+  await logout(A);
+  await until(() => server.calls('hoho_revoke_token').some((c) => c.args.p_token === tokenA), 8000, '合言葉が 失効する');
+  await until(() => isEmpty(A), 3000, 'この端末の 記録と 合言葉が 消える');
   const before = server.calls('hoho_login_user').length;
   await fillLogin(A, HANAKO);
   await A.btn('アプリに入る').click();
   await A.waitHash('home');
-  assert(server.calls('hoho_login_user').length === before, 'この端末にいる人なのに サーバーの ログインを 呼んだ');
+  await A.page.locator('aside').getByText(/今日 9,380歩/).first().waitFor({ state: 'visible' });
+  assert(server.calls('hoho_login_user').length === before + 1, 'ログアウトしたのに この端末の 記録で 入った');
+  assert((await A.deviceId()) === deviceA, '端末の ID が かわった');
+});
+
+await test('10 つながらない間に ログアウトしても、歩数と「見せるのを やめる」は つながったあとに 届き、それから 消える（C-03）', async () => {
+  const revoked = server.calls('hoho_revoke_token').length;
+  const total = server.dayTotal(userId, today);
+  server.state.down = true;
+  await A.walk();
+  await A.go('me-share');
+  await A.page.getByRole('button', { name: '見せるのを やめる', exact: true }).first().click();
+  await A.page.getByRole('dialog', { name: '見せるのをやめる確認' }).getByRole('button', { name: '見せるのを やめる', exact: true }).click();
+  await logout(A);
+  await sleep(500);
+  assert((await left(A)).users === 1, '届いていないのに この端末の 記録を 消した');
+  server.state.down = false;
+  await A.page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await until(() => server.calls('hoho_revoke_token').length === revoked + 1, 8000, '合言葉が 失効する');
+  assert(server.dayTotal(userId, today) === total + 2345, '歩数が 届いていない');
+  assert([...server.users.get(userId).shares.values()].filter((s) => !s.agreed).length === 1, '「見せるのを やめる」が 届いていない');
+  await until(() => isEmpty(A), 3000, 'この端末の 記録と 合言葉が 消える');
+});
+
+await test('11 つながらない間に ログアウトして 入りなおした人は、そのまま 使える（記録を 消さない）', async () => {
+  await fillLogin(A, HANAKO);
+  await A.btn('アプリに入る').click();
+  await A.waitHash('home');
+  const total = server.dayTotal(userId, today);
+  const revoked = server.calls('hoho_revoke_token').length;
+  server.state.down = true;
+  await logout(A);
+  await fillLogin(A, HANAKO);
+  await A.btn('アプリに入る').click();
+  await A.waitHash('home');
+  await A.walk();
+  server.state.down = false;
+  await A.page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await until(() => server.dayTotal(userId, today) === total + 2345, 8000, '入りなおしたあとの 歩数が 届く');
+  assert((await left(A)).users === 1, '入りなおしたのに 記録が 消えた');
+  assert(server.calls('hoho_revoke_token').length === revoked, '入りなおしたのに 合言葉を 失効させた');
 });
 
 // ---- まとめ ----
-await test('10 サーバーへの 呼び出しは すべて 公開キーだけ。ほかの サイトには つながない', async () => {
+await test('12 サーバーへの 呼び出しは すべて 公開キーだけ。ほかの サイトには つながない', async () => {
   assert(server.log.length > 0, '呼び出しが ない');
   for (const c of server.log) {
     assert(c.headers.apikey === KEY, `${c.name} に 公開キーが ない`);
@@ -439,7 +499,7 @@ await test('10 サーバーへの 呼び出しは すべて 公開キーだけ�
   assert(unexpected.length === 0, `ほかの サイトに つないでいる：${unexpected.join(', ')}`);
 });
 
-await test('11 画面のエラー・警告が出ていない（つながらないテストで わざと失敗させた通信は のぞく）', async () => {
+await test('13 画面のエラー・警告が出ていない（つながらないテストで わざと失敗させた通信は のぞく）', async () => {
   const filtered = problems.filter((p) => !/favicon\.ico|fonts\.(googleapis|gstatic)|hoho-e2e\.invalid|Failed to load resource|ERR_FAILED/i.test(p));
   assert(filtered.length === 0, filtered.slice(0, 3).join(' / '));
 });

@@ -10,7 +10,7 @@ import { callRpc } from './server.ts';
 import { serverConfig } from './serverConfig.ts';
 import { newToken } from './ids.ts';
 import { nextBase, nextDelay, takeBatch } from './outbox.ts';
-import { adoptServerGoal, adoptServerUser, findUser, markReceived } from './store';
+import { adoptServerGoal, adoptServerUser, findUser, getStore, markReceived, removeAppUser } from './store';
 import {
   adoptAccount,
   ackSent,
@@ -20,7 +20,9 @@ import {
   isUuid,
   markRegistered,
   onQueued,
+  removeAccount,
   setAccountState,
+  setLeaving,
   trackGame,
   trackRegister,
 } from './syncQueue.ts';
@@ -168,7 +170,9 @@ export async function flush(): Promise<void> {
   try {
     for (const userId of Object.keys(getSyncData().accounts)) {
       if (!(await flushAccount(userId))) failed = true;
-      else if (pull) await pullGoal(userId).catch(() => undefined);
+      else if (getAccount(userId)?.leaving) {
+        if (!(await finishLogout(userId))) failed = true;
+      } else if (pull) await pullGoal(userId).catch(() => undefined);
     }
   } catch (e) {
     // 思わぬ失敗（保存できない など）でも 止めずに あとで やりなおす
@@ -242,6 +246,47 @@ export function startSync(): void {
     schedule(0);
   }, POLL_MS);
   schedule(0);
+}
+
+// ---------- ログアウト ----------
+
+/**
+ * この端末から ログアウトした人の 片づけを はじめる（監査 C-03）。画面は 待たせない。
+ * まだ送っていない分（歩数・見せるのを やめた など）を 送りおえてから、合言葉を 失効させて この端末の 記録を 消す（finishLogout）。
+ * つながらないときは しるしだけ 残り、つぎに つながったときや 開いたときに つづきを する
+ */
+export function logoutFromServer(userId: string): void {
+  if (serverConfig.status !== 'on' || !getAccount(userId)) return;
+  setLeaving(userId, true);
+  schedule(0, true);
+}
+
+/**
+ * ログアウトした人の 合言葉を サーバーで 失効させ、この端末から 合言葉と 利用者の記録を 消す。通信の失敗なら false（あとで やりなおす）。
+ * サーバーに 記録が そろっていない人（登録が 通らなかった・合言葉が 使えない・送りのこしが ある）は、記録を なくさないよう 消さない
+ */
+async function finishLogout(userId: string): Promise<boolean> {
+  const loggedIn = () => getStore().sessionUserId === userId;
+  // 入りなおした人は 片づけずに 使いつづける。合言葉が もう 使えなければ 新しい合言葉で つなぎなおす
+  const stay = async () => {
+    setLeaving(userId, false);
+    const user = findUser(userId);
+    if (user) await reconnectAfterLocalLogin(user, { name: user.name, birthday: user.birthday, letter: user.letter });
+    return true;
+  };
+  if (loggedIn()) return stay();
+  const account = getAccount(userId);
+  if (!account || account.state !== 'active' || !account.registered || getSyncData().outbox.some((x) => x.userId === userId)) return true;
+  const res = await callRpc<RpcStatus>('hoho_revoke_token', { p_token: account.token });
+  if (!res.ok) return false;
+  if (loggedIn()) {
+    // 失効させている間に 入りなおした
+    setAccountState(userId, 'invalid');
+    return stay();
+  }
+  removeAccount(userId);
+  removeAppUser(userId);
+  return true;
 }
 
 // ---------- ログイン ----------
