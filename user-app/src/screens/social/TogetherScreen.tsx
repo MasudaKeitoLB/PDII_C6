@@ -53,6 +53,7 @@ export function TogetherScreen() {
   const usable = view.phase === 'ready' || view.phase === 'offline';
   const now = usable ? home : null;
   const fresh = now ? unseenThanks(seen, now.thanks).length : 0;
+  const made = now ? newTemari(seen, now.club) : 0;
   const entries: ReactNode[] = [
     <Entry
       key="friends"
@@ -67,7 +68,7 @@ export function TogetherScreen() {
       icon={communityIcon}
       label="いっしょに 歩く会"
       text={now?.club ? `${clubNameText(now.club.name)}・${now.club.people}人` : 'みんなで てまり作り'}
-      news={now && newTemari(seen, now.club) > 0 ? 'てまりが できました' : undefined}
+      news={made > 0 ? `てまり ${made}つ 完成` : undefined}
       route="together-community"
     />,
     <Entry
@@ -83,7 +84,7 @@ export function TogetherScreen() {
       icon={questIcon}
       label="季節の おだい"
       text="いまの おだいを 見る"
-      news={together ? 'ごほうびが あります' : undefined}
+      news={together ? 'ごほうび あり' : undefined}
       route="together-quests"
     />,
   ];

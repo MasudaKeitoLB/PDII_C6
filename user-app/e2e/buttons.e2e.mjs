@@ -1919,6 +1919,348 @@ await test('79 使い方・おだい・図鑑・称号：短い スマホでも 
   }
 });
 
+// ---- みんな：ともだち・歩く会・ありがとう（S-03・S-04・S-05）----
+console.log('ともだち・歩く会・ありがとう');
+
+/** 見本の 番号（ともだち・会）。画面と 同じ 決まりの ファイルから 読む */
+const socialCodes = () =>
+  page.evaluate(async () => {
+    const d = await import('/src/lib/socialDemo.ts');
+    const r = await import('/src/lib/socialRules.ts');
+    return { friend: d.DEMO_FRIEND.number, sakura: d.DEMO_CLUBS[0].number, noClub: r.codeFrom('99999999', 'club') };
+  });
+/** 山田 花子さんで はじめから。number を わたすと ともだち番号も 作っておく（見本の ともだちが 入る） */
+const enterTogether = async (route, { number = true } = {}) => {
+  await reset();
+  await enterSample();
+  if (number) {
+    await go('together-friends');
+    await btn('ともだち番号を 作る').click();
+    await visible(btn('番号を 見せる'), 'ともだちの 一覧');
+  }
+  await go(route);
+};
+const typeCode = async (code) => {
+  for (const d of code) await page.getByRole('group', { name: '数字' }).getByRole('button', { name: d, exact: true }).click();
+};
+const heading = (name) => page.getByRole('heading', { name, exact: true });
+
+await test('80 みんな：4つの 入口から それぞれの 画面へ 進み、戻れる。見本だと 分かる 札が 出る', async () => {
+  await enterTogether('together', { number: false });
+  await visible(page.getByText('見本の 相手です'), '見本の 札');
+  for (const [name, id, title] of [
+    [/^ともだち/, 'together-friends', '番号を 教え合って つながります'],
+    [/^いっしょに 歩く会/, 'together-community', 'いっしょに 歩く会'],
+    [/^ありがとう/, 'together-thanks', 'とどいた ありがとう'],
+  ]) {
+    await btnLike(name).click();
+    await waitHash(id);
+    await visible(heading(title), title);
+    await visible(page.getByText('見本の 相手です'), `${title} の 見本の 札`);
+    await btn('戻る').click();
+    await waitHash('together');
+  }
+  await btnLike(/^季節の おだい/).click();
+  await waitHash('together-quests');
+  await go('together-thanks');
+  await btn('ともだちと つながる').click();
+  await waitHash('together-friends');
+});
+
+await test('81 ともだち：番号を 作る・見せる・作りなおす。申しこみを 受ける／受けないを 切りかえられる', async () => {
+  await enterTogether('together-friends', { number: false });
+  await visible(page.getByRole('region', { name: '相手に 見えないもの' }).getByText('お名前・歩数・体の 記録'), '見えないもの');
+  await btn('ともだち番号を 作る').click();
+  const shown = async () => {
+    await visible(heading('わたしの 番号'), 'わたしの 番号');
+    const code = (await page.locator('main p[aria-label]').first().getAttribute('aria-label')).replaceAll(' ', '');
+    assert(/^\d{9}$/.test(code), `番号が 9けたでない：${code}`);
+    return code;
+  };
+  await btn('番号を 見せる').click();
+  const first = await shown();
+  await btn('おわる').click();
+  await btn('設定').click();
+  const accepts = btnLike(/^申しこみ/);
+  assert((await accepts.getAttribute('aria-pressed')) === 'true', 'はじめは 受ける');
+  await accepts.click();
+  await visible(page.locator('button[aria-pressed=false]', { hasText: '受けない' }), '受けない');
+  await btn('番号を 作りなおす').click();
+  await dialog('番号を 作りなおす 確認').getByRole('button', { name: 'もどる' }).click();
+  await btn('番号を 作りなおす').click();
+  await btn('作りなおす').click();
+  const second = await shown();
+  assert(first !== second, '作りなおしても 同じ 番号');
+});
+
+await test('82 ともだち：番号を 入れて 申しこむ。打ちまちがい・会の番号・自分の番号は その場で 分かり、送ったあとは 相手が いるかを 言わない', async () => {
+  await enterTogether('together-friends');
+  const codes = await socialCodes();
+  const mine = await page.evaluate(async () => (await import('/src/lib/social.ts')).getSocial().home.number);
+  await btn('番号を 入れる').click();
+  assert(await btn('申しこむ').isDisabled(), '9けた そろう前に 押せる');
+  const clear = async () => {
+    for (let i = 0; i < 9; i++) await btn('1つ 消す').click();
+  };
+  const wrong = codes.friend.slice(0, 8) + ((Number(codes.friend[8]) + 1) % 10);
+  for (const [code, text] of [
+    [wrong, '番号が ちがうようです'],
+    [codes.sakura, /これは 会の 番号です/],
+    [mine, /これは あなたの 番号です/],
+  ]) {
+    await typeCode(code);
+    await btn('申しこむ').click();
+    await visible(page.getByText(text), String(text));
+    await clear();
+  }
+  await page.keyboard.type(codes.friend);
+  await btn('申しこむ').click();
+  await visible(heading('送りました'), '送りました');
+  await visible(page.getByText(/番号の人が いないときや/), 'いるか いないかは 言わない');
+  await btn('おわる').click();
+  await btn('設定').click();
+  await btnLike(/^送った 申しこみ/).click();
+  await visible(page.getByText(codes.friend.replace(/(...)(...)(...)/, '$1 $2 $3')), '送った 番号');
+  // 見本の 相手は、少しして 承知する
+  await page.waitForTimeout(3200);
+  await go('together');
+  await go('together-friends');
+  await visible(btnLike(/^よしえ/), 'つながった 見本の 人');
+});
+
+await test('83 申しこみ：入口に しるしが 出て、相手の すがたを 見てから「つながる」「ことわる」を 選べる', async () => {
+  await enterTogether('together');
+  await visible(btnLike(/^ともだち.*申しこみが 1件/), '入口の しるし');
+  assert((await btnLike(/^ともだち/).locator('[data-news-mark]').count()) === 1, 'アイコンの しるしが ない');
+  await btnLike(/^ともだち/).click();
+  await btnLike(/^とみこ/).click();
+  await visible(page.getByRole('region', { name: 'とみこさんの すがた' }).getByText('レベル 6'), '相手の レベル');
+  await btn('つながる').click();
+  await visible(page.getByText('とみこさんと ともだちに なりました'), 'つながりました');
+  await btn('おわる').click();
+  await visible(page.getByRole('region', { name: 'ともだちの 一覧' }).getByRole('button', { name: /^とみこ/ }), '一覧に 入る');
+  await enterTogether('together-friends');
+  await btnLike(/^とみこ/).click();
+  await btn('ことわる').click();
+  await visible(heading('ともだち'), '一覧に もどる');
+  assert((await btnLike(/^とみこ/).count()) === 0, 'ことわった人が 残っている');
+});
+
+await test('84 ともだち：やめる・受け取らない・運営に 知らせる・元に 戻す。どれも 相手には 知らせない', async () => {
+  await enterTogether('together-friends');
+  await btnLike(/^まさお/).click();
+  await btn('ともだちを やめる').click();
+  await dialog('ともだちを やめる 確認').getByRole('button', { name: 'もどる' }).click();
+  await btn('ともだちを やめる').click();
+  await btn('やめる').click();
+  await visible(page.getByText('まさおさんには 知らせていません'), '知らせていない');
+  await btn('おわる').click();
+  assert((await btnLike(/^まさお/).count()) === 0, 'やめた人が 残っている');
+
+  await btnLike(/^ふみえ/).click();
+  await btn('もう 受け取らない').click();
+  await btn('運営の人にも 知らせる').click();
+  assert(await btn('知らせて 受け取らない').isDisabled(), '理由を 選ぶ前に 押せる');
+  await page.getByRole('radio', { name: '呼び名が いや' }).click();
+  await btn('知らせて 受け取らない').click();
+  await visible(page.getByText(/運営の 人には 知らせました/), '運営に 知らせた');
+  await btn('おわる').click();
+  assert((await btnLike(/^ふみえ/).count()) === 0, '受け取らない人が 一覧に いる');
+
+  await btnLike(/^きよし/).click();
+  await btn('もう 受け取らない').click();
+  await btn('受け取らない').click();
+  await visible(page.getByText('きよしさんには 知らせていません'), '知らせていない');
+  await btn('おわる').click();
+  await btn('設定').click();
+  await btnLike(/^受け取らない人.*2人/).click();
+  await btn('きよしさんを 元に 戻す').click();
+  await page.waitForFunction(() => !document.querySelector('[aria-label="きよしさんを 元に 戻す"]'));
+  await visible(btn('ふみえさんを 元に 戻す'), 'もう 1人は そのまま');
+  // 受け取らない人の ありがとうは 出ない
+  await go('together-thanks');
+  await visible(btnLike(/^きよしさんから/), 'きよしさんの ありがとう');
+  assert((await btnLike(/^ふみえさんから/).count()) === 0, '受け取らない人の ありがとうが 出ている');
+});
+
+await test('85 ありがとう：とどいた ことばを 見ると しるしが 消える。決まった ことばだけを 送り、同じ人には 1日 3回まで', async () => {
+  await enterTogether('together');
+  await visible(btnLike(/^ありがとう.*あたらしく 2つ/), '入口の しるし');
+  await btnLike(/^ありがとう/).click();
+  await visible(page.getByText('あたらしい', { exact: true }), 'あたらしい の しるし');
+  assert((await page.getByText('あたらしい', { exact: true }).count()) === 2, 'あたらしい の しるしが 2つ 出ない');
+  await btn('戻る').click();
+  await waitHash('together');
+  await visible(btnLike(/^ありがとう.*ことばを 送る・見る/), 'しるしが 消える');
+  await btnLike(/^ありがとう/).click();
+  assert((await page.locator('main input, main textarea, main [contenteditable]').count()) === 0, '自由に 書ける 欄が ある');
+  await btn('ありがとうを 送る').click();
+  await visible(page.getByText('きょうは あと 10回 送れます'), '残りの 数');
+  for (let i = 1; i <= 3; i++) {
+    await btnLike(/^まさお/).click();
+    assert(await btn('送る').isDisabled(), 'ことばを 選ぶ前に 送れる');
+    assert((await page.getByRole('radio').count()) === 6, 'ことばが 6つでない');
+    await page.getByRole('radio', { name: 'おつかれさま' }).click();
+    await btn('送る').click();
+    await visible(page.getByText('まさおさんに 送りました'), '送りました');
+    await visible(page.getByText(`きょうは あと ${10 - i}回 送れます`), '残りの 数');
+    await btn('ほかの人にも 送る').click();
+  }
+  await btnLike(/^まさお/).click();
+  await page.getByRole('radio', { name: 'ありがとう' }).click();
+  await btn('送る').click();
+  await visible(page.getByText(/この人には きょう 3回 送りました/), '1人に 3回まで');
+});
+
+await test('86 歩く会：見えるものを 見てから 入り、みんなの 歩いた分で てまりが できると いっしょに 喜ぶ。ひとりずつの 歩数は 出ない', async () => {
+  await enterTogether('together-community');
+  await btn('会を さがす').click();
+  await btnLike(/^さくらの会/).click();
+  await visible(page.getByRole('region', { name: '相手に 見えないもの' }).getByText('ひとりずつの 歩数'), '見えないもの');
+  // ここまでに 歩いた分は 数えない
+  await btn('入る').click();
+  await visible(page.getByText('47,000歩'), '入った ときの 合計');
+  await btnLike(/^なかま.*3人/).click();
+  await visible(btnLike(/^はるえ.*レベル 8/), 'なかま');
+  const members = await page.locator('main').innerText();
+  assert(!/\d歩|位|番目/.test(members), `なかまの 一覧に 歩数や 順位が ある：${members}`);
+  await btn('戻る').click();
+  await btn('会の 番号を 見せる').click();
+  await visible(heading('さくらの会の 番号'), '会の 番号');
+  await btn('おわる').click();
+  await page.evaluate(async () => (await import('/src/lib/store.ts')).recordSteps('s-yamada', 2345));
+  await go('together');
+  await visible(btnLike(/^いっしょに 歩く会.*てまり 1つ 完成/), '入口の しるし');
+  await btnLike(/^いっしょに 歩く会/).click();
+  await visible(heading('てまりが できました'), 'お祝い');
+  await btn('つぎの てまりへ').click();
+  await visible(page.getByText('できた てまり 1つ'), 'できた 数');
+  // みんなへの ありがとうは 1日 1回
+  for (const text of ['送りました', /きょうの 分は ぜんぶ 送りました/]) {
+    await btn('みんなに ありがとう').click();
+    await page.getByRole('radio', { name: 'おめでとう' }).click();
+    await btn('送る').click();
+    await visible(typeof text === 'string' ? heading(text) : page.getByText(text), String(text));
+    await (typeof text === 'string' ? btn('おわる') : btn('戻る')).click();
+  }
+  await btn('会を ぬける').click();
+  await dialog('会を ぬける 確認').getByRole('button', { name: 'もどる' }).click();
+  await btn('会を ぬける').click();
+  await btn('ぬける').click();
+  await visible(btn('会を さがす'), '会の はじめに もどる');
+});
+
+await test('87 歩く会：新しく 作ると 3人 そろうまで 数えない。番号の まちがいは その場で 分かる', async () => {
+  await enterTogether('together-community');
+  const codes = await socialCodes();
+  await btn('番号で 入る').click();
+  for (const [code, text] of [
+    [codes.friend, /これは ともだち番号です/],
+    [codes.noClub, 'この 番号の 会は ありません'],
+  ]) {
+    await typeCode(code);
+    await btn('つぎへ').click();
+    await visible(page.getByText(text), String(text));
+    for (let i = 0; i < 9; i++) await btn('1つ 消す').click();
+  }
+  await typeCode(codes.sakura);
+  await btn('つぎへ').click();
+  await visible(heading('さくらの会に 入りますか？'), '入る前の 確かめ');
+  await btn('戻る').click();
+  await btn('戻る').click();
+  await btn('新しく 作る').click();
+  assert(await btn('つぎへ').isDisabled(), '名前を 選ぶ前に 進める');
+  await page.getByRole('radio', { name: 'こもれびの会' }).click();
+  await btn('つぎへ').click();
+  await page.getByRole('radio', { name: '15万歩で 1つ' }).click();
+  await btn('つぎへ').click();
+  assert(await btn('つぎへ').isDisabled(), 'だれが 入れるか 選ぶ前に 進める');
+  await page.getByRole('radio', { name: '番号を 知る人だけ' }).click();
+  await btn('つぎへ').click();
+  await visible(page.getByText('15万歩で 1つ・番号を 知る人だけ'), '確かめ');
+  await btn('作って 入る').click();
+  await visible(page.getByText('あと 2人で はじまります'), '3人 そろうまで');
+  await page.evaluate(async () => (await import('/src/lib/store.ts')).recordSteps('s-yamada', 1200));
+  await go('together');
+  await go('together-community');
+  await visible(page.getByText('あと 2人で はじまります'), '1人の 間は 歩数を 出さない');
+  assert(!/1,200/.test(await page.locator('main').innerText()), '1人の 歩数が 出ている');
+  await btn('会の 番号を 見せる').click();
+  await visible(heading('こもれびの会の 番号'), '会の 番号');
+});
+
+await test('88 ともだち・歩く会・ありがとう：短い スマホでも 横に はみ出さず、ボタンは 56px 以上（文字の大きさ 3つ）', async () => {
+  const phone = await openPhone();
+  const tap = (name) => phone.getByRole('button', typeof name === 'string' ? { name, exact: true } : { name }).first().click();
+  const pick = (name) => phone.getByRole('radio', { name }).click();
+  /** [画面, 押す順]。押すたびに 測る */
+  const PATHS = [
+    ['together', []],
+    ['together-friends', ['番号を 見せる', 'おわる', '番号を 入れる', '戻る', /^とみこ/, '戻る', /^ふみえ/, 'もう 受け取らない', '運営の人にも 知らせる', '戻る', '戻る', '設定', /^送った 申しこみ/, '戻る', /^受け取らない人/]],
+    ['together-thanks', ['ありがとうを 送る', /^まさお/]],
+    ['together-community', ['番号で 入る', '戻る', '新しく 作る', () => pick('さくらの会'), 'つぎへ', 'つぎへ', () => pick('だれでも'), 'つぎへ', '戻る', '戻る', '戻る', '戻る', '会を さがす', /^さくらの会/]],
+  ];
+  try {
+    await phone.evaluate(async () => {
+      const { socialAct } = await import('/src/lib/social.ts');
+      await socialAct('s-yamada', 'number', { p_action: 'create' });
+    });
+    for (const [width, height] of SHORT_PHONES) {
+      await phone.setViewportSize({ width, height });
+      for (const size of ['normal', 'large', 'xlarge']) {
+        await phone.evaluate(async (sz) => (await import('/src/lib/store.ts')).setTextSize('s-yamada', sz), size);
+        for (const [route, steps] of PATHS) {
+          await phone.evaluate((r) => (location.hash = r), route);
+          await phone.waitForTimeout(80);
+          for (const step of [null, ...steps]) {
+            if (typeof step === 'function') await step();
+            else if (step) await tap(step);
+            const m = await phone.evaluate(() => {
+              const all = [...document.querySelectorAll('main section *')].filter((e) => !e.closest('[aria-hidden="true"]'));
+              const wide = all.filter((e) => e.getBoundingClientRect().right > innerWidth + 0.5).map((e) => e.className);
+              // ボタンの 文字が ふちから はみ出して いないか
+              const tight = [...document.querySelectorAll('main button')].filter((b) => b.scrollWidth > b.clientWidth + 1).map((b) => b.innerText);
+              const low = [...document.querySelectorAll('main button')].filter((b) => b.getBoundingClientRect().height < 55.5).map((b) => b.innerText || b.ariaLabel);
+              return { wide, tight, low };
+            });
+            const at = `${route} ${step ?? ''} ${width}×${height} ${size}`;
+            assert(m.wide.length === 0, `${at}：はみ出し ${m.wide.slice(0, 2)}`);
+            assert(m.tight.length === 0, `${at}：文字が ボタンから 出る ${m.tight}`);
+            assert(m.low.length === 0, `${at}：低い ボタン ${m.low}`);
+          }
+        }
+      }
+    }
+  } finally {
+    await phone.close();
+  }
+});
+
+await test('89 歩く会：動きを 減らす 設定では お祝いも 止まる。はじめの状態に もどすと 見本の ともだちと 会も 消える', async () => {
+  await enterTogether('together-community');
+  await btn('会を さがす').click();
+  await btnLike(/^さくらの会/).click();
+  await btn('入る').click();
+  await visible(page.getByText('47,000歩'), '会に 入った');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  try {
+    await page.evaluate(async () => (await import('/src/lib/store.ts')).recordSteps('s-yamada', 2345));
+    await go('together');
+    await go('together-community');
+    await visible(heading('てまりが できました'), 'お祝い');
+    const moving = await page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running' && a.effect?.target?.closest?.('main') && a.effect.getComputedTiming().duration > 20).length);
+    assert(moving === 0, `動いている ものが ${moving}こ ある`);
+  } finally {
+    await page.emulateMedia({ reducedMotion: null });
+  }
+  await reset();
+  await enterSample();
+  await go('together-friends');
+  await visible(btn('ともだち番号を 作る'), 'ともだちは はじめから');
+  await go('together-community');
+  await visible(btn('会を さがす'), '会にも 入っていない');
+});
+
 // ---- まとめ ----
 await test('27 画面のエラー・警告が出ていない', async () => {
   const filtered = problems.filter((p) => !/favicon\.ico|fonts\.(googleapis|gstatic)/i.test(p));

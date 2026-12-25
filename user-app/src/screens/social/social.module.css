@@ -678,6 +678,7 @@
   font-weight: 700;
 }
 .confirmText {
+  word-break: auto-phrase;
   margin-top: 13px;
   font-size: var(--fs-note);
   line-height: 28px;
