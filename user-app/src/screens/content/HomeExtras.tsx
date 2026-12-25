@@ -6,8 +6,7 @@ import { useAppState, useUser } from '../../flow/AppState';
 import { pickAd, type LiveAd } from '../../lib/content';
 import { useUserContents } from '../../lib/contentStore';
 import { dayKey, now } from '../../lib/dates';
-import { formatSteps } from '../../lib/health';
-import { markNoticesRead, notifyOnce, useNoticeLog } from '../../lib/notices';
+import { markNoticesRead, useNoticeLog } from '../../lib/notices';
 import { AD_LABEL, AdCard, AdDetail } from './parts';
 import s from './content.module.css';
 
@@ -23,19 +22,6 @@ export function HomeExtras() {
   const [opened, setOpened] = useState<LiveAd | null>(null);
   const today = dayKey(now());
   const idle = walk === 'idle';
-
-  const steps = user.days[today] ?? 0;
-  const reached = steps >= user.dailyGoalSteps;
-  const quests = contents.flatMap((c) => (c.kind === 'quest' ? [c] : []));
-  const questIds = quests.map((q) => q.id).join();
-  useEffect(() => {
-    // 歩きおわってから 知らせる（歩いている 間に 画面を 見せない）
-    if (!idle) return;
-    if (reached) notifyOnce(user.id, 'goal', today, `今日の 目標 ${formatSteps(user.dailyGoalSteps)}歩に とどきました`);
-    for (const q of quests) notifyOnce(user.id, 'quest', q.id, `新しい おだい「${q.body.title}」が はじまりました`);
-    // 目標に とどいた とき・おだいが ふえた ときだけ（何度 呼んでも 1回しか 出ない）
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [idle, reached, today, user.id, questIds]);
 
   useEffect(() => {
     if (!idle) setOpened(null);

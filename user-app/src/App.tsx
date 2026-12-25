@@ -30,6 +30,7 @@ import { AdminPcContentsScreen } from './screens/content/AdminPcContentsScreen';
 import { AdminPcWalkTestScreen } from './screens/content/AdminPcWalkTestScreen';
 import { CouponsScreen } from './screens/content/CouponsScreen';
 import { NoticesScreen } from './screens/content/NoticesScreen';
+import { UserFeed } from './screens/content/UserFeed';
 import { WalkTestScreen } from './screens/content/WalkTestScreen';
 import { DressScreen } from './screens/play/DressScreen';
 import { GachaScreen } from './screens/play/GachaScreen';
@@ -203,7 +204,7 @@ function CurrentScreen() {
 
 /** 画面と、歩いている間だけ重ねる 歩きスマホ防止（H-02） */
 function ScreenStack({ locked }: { locked: boolean }) {
-  const { route, admin } = useAppState();
+  const { route, admin, user } = useAppState();
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -221,6 +222,7 @@ function ScreenStack({ locked }: { locked: boolean }) {
         <CurrentScreen key={`${route}|${admin?.id ?? ''}`} />
       </div>
       {locked && <WalkingLock />}
+      {user && <UserFeed key={user.id} />}
     </>
   );
 }

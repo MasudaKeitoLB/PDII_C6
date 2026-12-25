@@ -6,6 +6,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { callAdminRpc } from './adminServer.ts';
 import {
   checkContent,
+  forUsers,
   inPeriod,
   parseAdminContent,
   parseLive,
@@ -133,7 +134,7 @@ function demoView(userId: string): UserContents {
   if (known?.day === today) return known.view;
   const { items, redemptions } = getDemo();
   const contents = items
-    .filter((i) => i.live !== null && i.stoppedAt === null && inPeriod(i.live, today))
+    .filter((i) => i.live !== null && i.stoppedAt === null && forUsers(i.kind, i.live, today))
     .map((i) => {
       const stock = i.live && 'stock' in i.live ? i.live.stock : null;
       return { id: i.id, kind: i.kind, body: withoutStock(i.live!), limited: stock !== null, soldOut: stock !== null && i.redeemed >= stock } as LiveContent;
@@ -185,7 +186,7 @@ export function loadUserContents(userId: string, force = false): Promise<void> {
     setRemote(
       userId,
       before.state === 'loading' && saved
-        ? { state: 'offline', contents: parseLive(saved.contents).filter((c) => inPeriod(c.body, today)), mine: parseRedemptions(saved.mine) }
+        ? { state: 'offline', contents: parseLive(saved.contents).filter((c) => forUsers(c.kind, c.body, today)), mine: parseRedemptions(saved.mine) }
         : { ...before, state: 'offline' },
       0,
     );

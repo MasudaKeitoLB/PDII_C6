@@ -4,6 +4,7 @@
 // このファイルは React・保存・通信を 知らない（node --test で そのまま 読む）。
 
 import { itemDef } from '../data/items.ts';
+import { CLAIM_DAYS, shiftDay } from './quests.ts';
 import { fnv1a } from './random.ts';
 
 export type ContentKind = 'ad' | 'coupon' | 'quest';
@@ -182,6 +183,12 @@ export function inPeriod(body: Pick<Common, 'startsOn' | 'endsOn'>, today: strin
   return (body.startsOn === null || body.startsOn <= today) && (body.endsOn === null || today <= body.endsOn);
 }
 
+/** 利用者の アプリに 渡すか。おわった おだいも、達成した人が ごほうびを 受け取れる 間は 渡す（SQL の hoho.content_for_users と 同じ） */
+export function forUsers(kind: ContentKind, body: Pick<Common, 'startsOn' | 'endsOn'>, today: string): boolean {
+  if (inPeriod(body, today)) return true;
+  return kind === 'quest' && body.endsOn !== null && body.endsOn < today && body.endsOn >= shiftDay(today, -CLAIM_DAYS);
+}
+
 // ---------- 利用者に 出ている もの ----------
 
 export type LiveContent = {
@@ -235,7 +242,7 @@ export function pickAd(contents: readonly LiveContent[], today: string): LiveAd 
   return ads.length === 0 ? null : ads[fnv1a(today) % ads.length];
 }
 
-/** quest 担当の provideQuests に 渡す 形 */
+/** おだいの 画面（lib/quests.ts の provideQuests）に 渡す 形 */
 export function toQuests(contents: readonly LiveContent[]) {
   return contents.flatMap((c) => {
     if (c.kind !== 'quest' || !c.body.startsOn || !c.body.endsOn) return [];

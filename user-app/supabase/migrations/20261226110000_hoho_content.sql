@@ -286,6 +286,19 @@ as $$
      and coalesce((c.live ->> 'endsOn')::date >= hoho.today_jst(), true)
 $$;
 
+-- 利用者の アプリに 渡すか。おわった おだいも、達成した人が ごほうびを 受け取れる 90日の 間は 渡す
+-- （アプリの src/lib/quests.ts の CLAIM_DAYS、src/lib/content.ts の forUsers と 同じ）
+create or replace function hoho.content_for_users(c hoho.contents)
+returns boolean
+language sql
+stable
+set search_path = ''
+as $$
+  select hoho.content_is_live(c)
+      or (c.kind = 'quest' and c.live is not null and c.stopped_at is null
+          and coalesce((c.live ->> 'endsOn')::date between hoho.today_jst() - 90 and hoho.today_jst() - 1, false))
+$$;
+
 -- 特典に 使える ポイント（サーバーが 知っている分だけ）。
 -- いま サーバーが 知っているのは「敵を たおして たまった 合計」と「特典に 使った分」だけ。
 -- ガチャで 使った分と おだいなどで もらった分は まだ 端末の 中に しか ない。
@@ -352,7 +365,7 @@ begin
                'soldOut', c.stock is not null and c.redeemed_count >= c.stock
              ) order by c.published_at, c.id), '[]'::jsonb)
         from hoho.contents c
-       where hoho.content_is_live(c)
+       where hoho.content_for_users(c)
     ),
     'mine', (
       select coalesce(jsonb_agg(hoho.redemption_json(r) order by r.redeemed_at desc), '[]'::jsonb)

@@ -22,9 +22,12 @@ import { fetchContents, publishContent, saveContent, stopContent, type AdminCont
 import { dayKey, formatDateTime, now } from '../../lib/dates';
 import { formatSteps } from '../../lib/health';
 import { newUuid } from '../../lib/ids';
+import { WALKED_DAY_STEPS } from '../../lib/quests';
 import type { AdminAccount } from '../../lib/types';
 import { PcLayout } from '../admin/PcLayout';
 import pc from '../admin/adminPc.module.css';
+import { QuestInfo } from '../quest/QuestsScreen';
+import quest from '../quest/quest.module.css';
 import { AdminButton, Choices, ConfirmDialog, Field } from './adminParts';
 import { AdCard, AdDetail, CouponCard, CouponDetail } from './parts';
 import { ShopMark } from './ShopMark';
@@ -35,7 +38,7 @@ const PROBLEM: Record<Exclude<AdminContentStatus, 'ok'>, string> = {
   invalid: '入れた 中身を サーバーが 受けとれませんでした。もう一度 たしかめてください',
   changed: 'ほかの 人が 先に 直しました。一覧に もどって、新しい 中身を 見てください',
   over: 'おわりの 日が すぎています。期間を 直してから 公開してください',
-  too_many: '登録できる 数の 上限です。使っていない ものを 直して 使ってください',
+  too_many: '登録できる 数の 上限です。開発の 担当に 知らせてください',
   forbidden: 'この 操作は 運営者だけが できます',
   invalid_token: 'ログインが 切れました。もう一度 ログインしてください',
   offline: '通信できません。インターネットへの つながりを 確かめて、もう一度 ためしてください',
@@ -400,7 +403,7 @@ function EditPage({ account, id, kind, item, onBack, onSaved }: { account: Admin
           {kind === 'coupon' && (
             <>
               <div className={s.pair}>
-                <Field label="交換に いる ポイント" hint="100歩で 1ポイント。1日 5,000歩で 50ポイントです" error={errors.cost}>
+                <Field label="交換に いる ポイント" hint="1日 5,000歩の 人で、1日に およそ 70ポイント たまります" error={errors.cost}>
                   {(p) => <input {...p} {...text('cost')} inputMode="numeric" autoComplete="off" />}
                 </Field>
                 <Field label="数の 限り（人）" hint="空の ままなら 限りなし" error={errors.stock}>
@@ -421,7 +424,7 @@ function EditPage({ account, id, kind, item, onBack, onSaved }: { account: Admin
                 onChange={(id) => set('goal', id)}
                 options={[
                   { id: 'steps', label: '期間の 中で 歩いた 歩数' },
-                  { id: 'days', label: '1日の 目標に とどいた 日数' },
+                  { id: 'days', label: `歩いた 日の 数（1日 ${WALKED_DAY_STEPS}歩から 数えます）` },
                 ]}
               />
               <div className={s.pair}>
@@ -454,6 +457,9 @@ function EditPage({ account, id, kind, item, onBack, onSaved }: { account: Admin
               {(p) => <input {...p} {...text('endsOn')} type="date" min="2026-01-01" max="2099-12-31" />}
             </Field>
           </div>
+          {item?.live && kind !== 'ad' && (
+            <p className={s.hint}>べつの {KIND_LABEL[kind]}に かえる ときは、新しく 作ってください。もう 受け取った 人は、もう一度 受け取れません</p>
+          )}
           <label className={s.check}>
             <input type="checkbox" checked={form.sample} onChange={(e) => set('sample', e.target.checked)} />
             {kind === 'quest' ? '見本として 登録する' : '見本として 出す（利用者の 画面に「見本です」と 出ます。本物の お店のときだけ はずします）'}
@@ -497,7 +503,7 @@ function Preview({ kind, body }: { kind: ContentKind; body: ContentBody }) {
             { label: '特典の 一覧', node: <CouponCard body={body as CouponBody} state={`${formatSteps((body as CouponBody).cost)}ポイント`} /> },
             { label: '押したあと', node: <CouponDetail body={body as CouponBody} limited={(body as CouponBody).stock !== null} soldOut={false} points={null} /> },
           ]
-        : [{ label: 'おだいの 中身（形は おだいの 画面で すこし かわります）', node: <QuestPreview body={body as QuestBody} /> }];
+        : [{ label: '季節の おだい', node: <QuestPreview body={body as QuestBody} /> }];
   return (
     <section className={s.preview} aria-label="利用者の 画面での 見え方" data-preview={kind}>
       <h2 className={s.previewTitle}>利用者の 画面での 見え方</h2>
@@ -513,22 +519,27 @@ function Preview({ kind, body }: { kind: ContentKind; body: ContentBody }) {
   );
 }
 
-const goalText = (body: QuestBody) => (body.goal === 'days' ? `1日の 目標に ${formatSteps(body.count)}日 とどく` : `あわせて ${formatSteps(body.count)}歩 歩く`);
+const goalText = (body: QuestBody) => (body.goal === 'days' ? `歩いた日が ${formatSteps(body.count)}日で 達成` : `合わせて ${formatSteps(body.count)}歩で 達成`);
 const rewardText = (body: QuestBody) => [body.points > 0 ? `${formatSteps(body.points)}ポイント` : null, body.item ? (itemDef(body.item)?.name ?? '（いまは 無い もの）') : null].filter(Boolean).join('と ') || 'まだ 決めていません';
 
 function QuestPreview({ body }: { body: QuestBody }) {
   return (
-    <>
-      <p className={s.confirmTitle}>{body.title}</p>
-      <p className={s.confirmText}>{body.text}</p>
-      <p className={s.confirmText}>
-        {periodText(body)}
-        <br />
-        目標：{goalText(body)}
-        <br />
-        ごほうび：{rewardText(body)}
-      </p>
-    </>
+    <div className={quest.card}>
+      <QuestInfo
+        quest={{
+          id: 'preview',
+          title: body.title,
+          note: body.text,
+          // 日が まだ 決まっていない ときは 今日に しておく
+          start: body.startsOn ?? dayKey(now()),
+          end: body.endsOn ?? dayKey(now()),
+          goal: body.goal === 'days' ? { kind: 'days', days: body.count } : { kind: 'steps', steps: body.count },
+          reward: body.item ? { points: body.points, item: body.item } : { points: body.points },
+        }}
+        value={0}
+        target={Math.max(1, body.count)}
+      />
+    </div>
   );
 }
 

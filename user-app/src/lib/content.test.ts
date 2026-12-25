@@ -2,7 +2,8 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { checkContent, cleanText, contentStatus, hasUnpublished, inPeriod, isDay, parseLive, parseRedemption, periodText, pickAd, safeUrl, toQuests, type LiveContent } from './content.ts';
+import { checkContent, cleanText, contentStatus, forUsers, hasUnpublished, inPeriod, isDay, parseLive, parseRedemption, periodText, pickAd, safeUrl, toQuests, type LiveContent } from './content.ts';
+import { readQuest } from './quests.ts';
 
 const AD = { title: '冬の 花', text: '玄関に 1本 いかがですか。', shop: '見本の 花屋', mark: 'flower', url: null, startsOn: null, endsOn: null, sample: true };
 const COUPON = { title: 'お茶', text: 'ひと休み', shop: '見本の 喫茶店', mark: 'tea', how: '', cost: 100, stock: null, startsOn: null, endsOn: null, sample: true };
@@ -98,4 +99,25 @@ test('toQuests：おだいだけを、おだいの 画面の 形に する。知
     { id: 'q1', title: '梅の 道', note: 'さがしましょう', start: '2026-02-01', end: '2026-02-07', goal: { kind: 'steps', steps: 7000 }, reward: { points: 30 } },
     { id: 'q2', title: '梅の 道', note: 'さがしましょう', start: '2026-02-01', end: '2026-02-07', goal: { kind: 'days', days: 3 }, reward: { points: 30, item: 'hat-sakura' } },
   ]);
+});
+
+test('forUsers：おわった おだいは 90日 わたす。広告と 特典は すぐ 消える', () => {
+  const body = { startsOn: '2026-02-01', endsOn: '2026-02-07' };
+  assert.deepEqual(['2026-01-31', '2026-02-01', '2026-02-08', '2026-05-08', '2026-05-09'].map((d) => forUsers('quest', body, d)), [false, true, true, true, false]);
+  assert.deepEqual(['2026-02-07', '2026-02-08'].map((d) => forUsers('ad', body, d)), [true, false]);
+});
+
+test('登録で 受けつけた おだいは、おだいの 画面でも ぜんぶ 受けつける', () => {
+  const bodies = [
+    { goal: 'steps', count: 100, points: 1 },
+    { goal: 'steps', count: 1_000_000, points: 300 },
+    { goal: 'days', count: 7, points: 0, item: 'hat-sakura' },
+    { goal: 'days', count: 1, points: 300, startsOn: '2026-02-07' },
+  ];
+  for (const b of bodies) {
+    const checked = checkContent('quest', { ...QUEST, ...b });
+    assert.ok(checked.ok, JSON.stringify(b));
+    const [quest] = toQuests([{ id: 'q', kind: 'quest', body: checked.body, limited: false, soldOut: false }]);
+    assert.deepEqual(readQuest(quest), { ...quest, reward: { ...quest.reward } });
+  }
 });

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, beforeEach, test } from 'node:test';
 import { checkContent } from '../../src/lib/content.ts';
+import { CLAIM_DAYS } from '../../src/lib/quests.ts';
 import { migrationSql, openDb } from './harness.mjs';
 
 const FILE = '20261226110000_hoho_content.sql';
@@ -116,6 +117,21 @@ test('下書き・公開前・止めたもの・期間の 外の ものは 利�
   const reply = await live(user);
   assert.deepEqual(reply.contents.map((c) => c.body.title), ['出ている 広告']);
   assert.doesNotMatch(JSON.stringify(reply), /下書き|まだ 先|止めた|おわった/);
+});
+
+test('おわった おだいは、ごほうびを 受け取れる 90日の 間だけ わたす（止めた ものは わたさない）', async () => {
+  const user = await walker(0);
+  const ended = async (title, daysAgo) => {
+    const id = await put('quest', { ...QUEST, title });
+    await s.db.query(`update hoho.contents set live = live || jsonb_build_object('startsOn', $2::text, 'endsOn', $3::text) where id = $1`, [id, day(-daysAgo - 5), day(-daysAgo)]);
+    return id;
+  };
+  await ended('きのう おわった おだい', 1);
+  await ended('90日前の おだい', CLAIM_DAYS);
+  await ended('91日前の おだい', CLAIM_DAYS + 1);
+  await stop(await ended('止めた おだい', 1));
+  await put('quest', { ...QUEST, title: '先の おだい', startsOn: day(1) });
+  assert.deepEqual((await live(user)).contents.map((c) => c.body.title), ['きのう おわった おだい', '90日前の おだい']);
 });
 
 test('公開中の ものを 直しても、もう一度 公開するまで 利用者には 前の 中身が 出る', async () => {

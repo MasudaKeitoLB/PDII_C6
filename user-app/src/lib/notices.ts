@@ -12,10 +12,10 @@ import { readJson, removeKey, writeJson } from './storage.ts';
 import { findUser, getStore, onReset, subscribe as subscribeStore, updatePlay } from './store.ts';
 
 export type NoticeKind = 'goal' | 'quest' | 'thanks';
-export const NOTICE_KINDS: { kind: NoticeKind; label: string; note: string }[] = [
-  { kind: 'goal', label: '目標に とどいた とき', note: '今日の 目標歩数に とどいたら お知らせします' },
-  { kind: 'quest', label: 'おだいが はじまる とき', note: '新しい おだいが はじまった日に お知らせします' },
-  { kind: 'thanks', label: 'ありがとうが とどいた とき', note: 'ともだちから とどいたら お知らせします' },
+export const NOTICE_KINDS: { kind: NoticeKind; label: string }[] = [
+  { kind: 'goal', label: '目標に とどいた とき' },
+  { kind: 'quest', label: 'おだいの はじまりと ごほうび' },
+  { kind: 'thanks', label: 'ありがとうが とどいた とき' },
 ];
 
 /** お知らせを 出す 時間（案）。from時から to時の 前まで */
