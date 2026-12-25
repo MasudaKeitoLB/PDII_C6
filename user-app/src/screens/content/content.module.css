@@ -23,10 +23,14 @@
   border-radius: var(--radius-control);
   text-align: left;
 }
-.cardText,
+.cardText {
+  word-break: auto-phrase;
+}
+/* アプリの 決まった 文は 空白で 区切ってあるので、空白の 所だけで 折る（ひらがなが 続くと auto-phrase は 言葉の 途中で 折る） */
 .toggleLabel,
 .testText {
-  word-break: auto-phrase;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 .cardText {
   flex: 1;
