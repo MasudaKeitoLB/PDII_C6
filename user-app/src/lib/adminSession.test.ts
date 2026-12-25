@@ -28,6 +28,8 @@ let local: FakeStorage;
 let session: FakeStorage;
 let replies: Record<string, unknown>;
 let pages = 0;
+/** ほかのタブからの 知らせ（storage）は このテストでは 使わない */
+const addEventListener = () => {};
 
 /** ページを 開きなおす（モジュールの 中の おぼえを 新しくする） */
 const openPage = async (): Promise<typeof import('./adminServer.ts')> => import(`./adminServer.ts?page=${(pages += 1)}`);
@@ -36,7 +38,7 @@ beforeEach(() => {
   local = new FakeStorage();
   session = new FakeStorage();
   replies = { hoho_admin_login: { status: 'ok', token: TOKEN, account: ACCOUNT }, hoho_admin_logout: { status: 'ok' } };
-  g.window = { localStorage: local, sessionStorage: session };
+  g.window = { addEventListener, localStorage: local, sessionStorage: session };
   Object.assign(serverConfig, { status: 'on', url: 'https://hoho-test.invalid', headers: {} });
   g.fetch = async (url: string) => new Response(JSON.stringify(replies[url.split('/').pop() ?? ''] ?? { status: 'invalid' }));
 });
@@ -53,7 +55,7 @@ test('ログインは sessionStorage だけに 残り、同じタブの 読み�
   assert.equal(local.map.size, 0);
   assert.deepEqual((await openPage()).getServerAdmin(), ACCOUNT);
   // タブを 閉じて 開きなおすと、もう一度 ログインが いる
-  g.window = { localStorage: local, sessionStorage: new FakeStorage() };
+  g.window = { addEventListener, localStorage: local, sessionStorage: new FakeStorage() };
   assert.equal((await openPage()).getServerAdmin(), null);
 });
 
@@ -81,6 +83,7 @@ test('ログアウト・期限切れ（invalid_token）で どちらの 置き�
 
 test('保存が 使えない ブラウザでも、開いている間は 使える。こわれた値は ログインしていない あつかい', async () => {
   g.window = {
+    addEventListener,
     get localStorage(): never {
       throw new Error('使えません');
     },
@@ -93,7 +96,7 @@ test('保存が 使えない ブラウザでも、開いている間は 使え�
   assert.equal((await page.loginAdminOnServer(ACCOUNT.id, 'long-enough-pass')).status, 'ok');
   assert.deepEqual(page.getServerAdmin(), ACCOUNT);
 
-  g.window = { localStorage: local, sessionStorage: session };
+  g.window = { addEventListener, localStorage: local, sessionStorage: session };
   for (const broken of ['{', '"x"', '{"token":"short","account":{}}', JSON.stringify({ token: TOKEN })]) {
     session.setItem(KEY, broken);
     assert.equal((await openPage()).getServerAdmin(), null, broken);
