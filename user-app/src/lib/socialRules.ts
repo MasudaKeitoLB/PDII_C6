@@ -105,7 +105,7 @@ export const REPORT_REASONS = [
   { id: 'name', text: '呼び名が いや' },
   { id: 'often', text: '何度も 送ってくる' },
   { id: 'stranger', text: '知らない人' },
-  { id: 'pretend', text: 'ほかの人の ふりを している' },
+  { id: 'pretend', text: 'ほかの人の ふり' },
   { id: 'other', text: 'そのほか' },
 ] as const;
 export type ReportReason = (typeof REPORT_REASONS)[number]['id'];

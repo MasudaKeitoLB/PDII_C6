@@ -133,8 +133,9 @@ for (const [name, prep, route, taps = []] of CASES) {
       if ((left < -0.5 || right < -0.5) && !(left <= 0.5 && right <= 0.5)) {
         out.push({ kind: 'overflow', el: label(e), left: +left.toFixed(1), right: +right.toFixed(1) });
       }
-      // 画面に対する 左右の余白の差（はば広の箱だけ）
-      if (left > 0.5 && right > 0.5 && left < 80 && right < 80 && Math.abs(left - right) > 1.5 && r.width > f.width * 0.5) {
+      // 画面に対する 左右の余白の差（はば広の箱だけ）。進みぐあいの棒の 中身は、はばが 値そのもの なので 数えない
+      const isFill = e.parentElement.style.getPropertyValue('--ratio') !== '';
+      if (!isFill && left > 0.5 && right > 0.5 && left < 80 && right < 80 && Math.abs(left - right) > 1.5 && r.width > f.width * 0.5) {
         out.push({ kind: 'asym-screen', el: label(e), left: +left.toFixed(1), right: +right.toFixed(1) });
       }
       // 親の箱に対する 左右の余白の差
