@@ -2007,6 +2007,7 @@ await test('92 広告：ホームの 下の 1枠。押すと まず 中身を �
   await ad.waitFor({ state: 'detached' });
   assert((await slot.count()) === 0, '歩いている 間も 広告枠が ある');
   await btn('立ち止まる').click();
+  await page.getByRole('button', { name: /^2,345歩 歩いて 止まったことにする/ }).click();
   await waitHash('adventure-result');
   assert((await page.getByText(AD_FRAME).count()) === 0, '成果の 画面に 広告が ある');
 });
