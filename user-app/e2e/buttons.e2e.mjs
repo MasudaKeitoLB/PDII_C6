@@ -1699,13 +1699,21 @@ await test('60 たから：下の タブから 開き、使える ポイント�
   await waitHash('treasure');
   await visible(page.locator('[data-frame]').getByText('1,280', { exact: true }), 'いまの ポイント 1,280');
   for (const [name, id] of [['ガチャ', 'treasure-gacha'], ['着がえ', 'treasure-dress'], ['図鑑', 'treasure-zukan'], ['お店の 特典', 'treasure-coupons']]) {
-    await btn(name).click();
+    await btnLike(new RegExp(`^${name}`)).click();
     await waitHash(id);
     await btn('戻る').click();
     await waitHash('treasure');
   }
   await btn('戻る').click();
   await waitHash('home');
+  // 図鑑の ごほうびを 受け取れるときだけ、図鑑の 行に しるしと ことばが つく
+  await enterNewUser();
+  await go('treasure');
+  await visible(btnLike(/^図鑑/), '図鑑の 行');
+  assert((await btnLike(/^図鑑/).locator('[data-news-mark]').count()) === 0, 'まだ 何も ないのに しるしが ある');
+  await walkSteps(12000);
+  await visible(btn('図鑑 もらえます'), '図鑑の 行の「もらえます」');
+  assert((await btn('図鑑 もらえます').locator('[data-news-mark]').count()) === 1, '図鑑の 行の しるしが ない');
 });
 
 await test('61 ガチャ：引く前に ねだん・引いた あとの 数・出やすさが 見え、引くと 1回分だけ へって ホームの 数も そろう', async () => {
@@ -1907,6 +1915,8 @@ await test('69 短い スマホでも、たからの 4つの 行と ガチャの
     const rule = await phone.getByText('同じものが 出たら').boundingBox();
     const cost = await phone.getByText('1,280 → ').boundingBox();
     assert(rule.y + rule.height <= cost.y + 1, 'ガチャの 決まりが 下の ボタンに かくれる');
+    // 図鑑の 行に「もらえます」が ついた ときも 調べる
+    await phone.evaluate(async () => (await import('/src/lib/store.ts')).recordSteps('s-yamada', 12000));
     for (const [width, height] of SHORT_PHONES) {
       await phone.setViewportSize({ width, height });
       for (const size of ['normal', 'large', 'xlarge']) {

@@ -5,8 +5,10 @@ import { beforeEach, test } from 'node:test';
 import { addDays, dayKey } from './dates.ts';
 import { GACHA_COST, gachaResult } from './gacha.ts';
 import { STEPS_PER_ENEMY, normalizeGame } from './game.ts';
-import { reachedOn } from './goalDays.ts';
+import { reachedOn, stampDays } from './goalDays.ts';
 import { playOf, pointBalance } from './play.ts';
+import { TITLES } from '../data/titles.ts';
+import { titleProgress, titleStates } from './titles.ts';
 import { adoptServerGoal, adoptServerUser, drawGacha, findUser, finishAdventure, recordSteps, registerAppUser, resetAll, setGoal } from './store.ts';
 
 const DAY1 = new Date(2026, 11, 24, 9, 0);
@@ -68,6 +70,30 @@ test('別の端末で 歩いた分を 合わせて 今日の 目標に 届いた
   assert.equal(me().days[K1], 3200);
   setGoal(id, 5000, DAY1);
   assert.deepEqual([reachedOn(me(), K1), Object.keys(playOf(me()).stamps)], [true, [K1]]);
+});
+
+const stampTitle = TITLES.find((t) => t.id === 'stamp-5')!;
+
+test('スタンプの 称号：目標に 届いた日が ふえると すすみ、5日で もらえる。あとで 目標を 上げても へらない', () => {
+  for (let day = 0; day < 5; day += 1) {
+    const at = addDays(DAY1, day);
+    assert.equal(titleStates(me()).find((t) => t.def === stampTitle)!.earned, false, `${day}日`);
+    recordSteps(id, 3100, at);
+    recordSteps(id, 500, at); // 同じ日に もう1回 歩いても 1日
+    assert.equal(titleProgress(stampTitle.rule, me()).value, day + 1);
+  }
+  assert.equal(titleStates(me()).find((t) => t.def === stampTitle)!.earned, true);
+  setGoal(id, 8000, addDays(DAY1, 5));
+  assert.equal(titleProgress(stampTitle.rule, me()).value, 5);
+});
+
+test('スタンプの 称号：こよみの 花まると 同じ 数。スタンプが できる 前に 達成した日（前の版の 記録）も 数える', () => {
+  const yamada = findUser('s-yamada')!;
+  assert.deepEqual(playOf(yamada).stamps, {});
+  const shown = Object.keys(yamada.days).filter((key) => reachedOn(yamada, key)).length;
+  assert.ok(shown > 0);
+  assert.equal(titleProgress(stampTitle.rule, yamada).value, shown);
+  assert.equal(stampDays(yamada).length, shown);
 });
 
 test('その日の 目標は 歩きはじめに 残し、あとから 歩いても 書きかえない', () => {

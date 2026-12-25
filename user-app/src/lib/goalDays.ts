@@ -22,6 +22,12 @@ export function reachedOn(user: GoalUser, key: string): boolean {
   return playOf(user).stamps[key] !== undefined || (steps > 0 && steps >= goalOn(user, key));
 }
 
+/** スタンプが ある日（こよみの 花まる・スタンプの 称号の 数）。スタンプが できる 前に 達成した日も 入れる */
+export function stampDays(user: GoalUser): string[] {
+  const keys = new Set([...Object.keys(user.days), ...Object.keys(playOf(user).stamps)]);
+  return [...keys].filter((key) => reachedOn(user, key)).sort();
+}
+
 /** その日の 目標に 届いていれば スタンプを 押す。もう 押してあれば 何も 変えない */
 export function pressStamp<T extends GoalUser>(user: T, at: Date): T {
   const key = dayKey(at);

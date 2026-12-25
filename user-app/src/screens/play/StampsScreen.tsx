@@ -5,7 +5,7 @@ import pressable from '../../components/pressable.module.css';
 import { Heading, Note, Screen } from '../../components/Screen';
 import { useAppState, useUser } from '../../flow/AppState';
 import { WEEKDAYS, dayKey, now, startOfDay } from '../../lib/dates';
-import { firstMonth, monthDays, reachedOn, streakDays } from '../../lib/goalDays';
+import { firstMonth, monthDays, reachedOn, stampDays, streakDays } from '../../lib/goalDays';
 import s from './play.module.css';
 
 /**
@@ -38,7 +38,7 @@ export function StampsScreen() {
             続いた日数 <strong>{streak}日</strong>
           </span>
         ) : (
-          <span>{Object.keys(user.days).some((key) => reachedOn(user, key)) ? 'また 今日から はじめましょう' : '今日から はじめましょう'}</span>
+          <span>{stampDays(user).length > 0 ? 'また 今日から はじめましょう' : '今日から はじめましょう'}</span>
         )}
       </p>
       <div className={s.monthNav}>

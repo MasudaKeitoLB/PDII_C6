@@ -61,7 +61,7 @@ export function DressScreen() {
           <PlayRow key={i.id} item={i.id} label={i.name} text={i.note} checked={look[slot] === i.id} onClick={() => choose(i.id)} />
         ))}
       </div>
-      {items.length === 0 && <Note className={s.none}>{label}は まだ ありません。ガチャや 冒険で 手に入ります</Note>}
+      {items.length === 0 && <Note className={s.none}>{label}は まだ ありません。ガチャや ごほうびで 手に入ります</Note>}
     </Screen>
   );
 }

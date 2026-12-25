@@ -1,12 +1,14 @@
-import pointSmall from '../../assets/icon/point-small.svg';
+import couponIcon from '../../assets/icon/menu-coupon.svg';
+import dressIcon from '../../assets/icon/menu-dress.svg';
+import gachaIcon from '../../assets/icon/menu-gacha.svg';
+import zukanIcon from '../../assets/icon/menu-zukan.svg';
 import pointIcon from '../../assets/icon/point.svg';
-import starIcon from '../../assets/icon/star.svg';
-import treasureIcon from '../../assets/icon/tab-treasure.svg';
-import heroSmall from '../../assets/sprite/hero-small.svg';
 import { GameWindow } from '../../components/GameWindow';
+import { NewsMark } from '../../components/NewsMark';
 import { RowButton } from '../../components/RowButton';
 import { Heading, Note, Screen } from '../../components/Screen';
 import { useAppState, useUser } from '../../flow/AppState';
+import { useNews } from '../../flow/useNews';
 import { formatSteps } from '../../lib/health';
 import { pointBalance } from '../../lib/play';
 import s from './play.module.css';
@@ -15,6 +17,7 @@ import s from './play.module.css';
 export function TreasureScreen() {
   const { navigate } = useAppState();
   const user = useUser();
+  const news = useNews();
   return (
     <Screen title="たから" onBack={() => navigate('home')} tab="treasure">
       <Heading className={s.heading}>たから</Heading>
@@ -24,10 +27,20 @@ export function TreasureScreen() {
         <p className={s.pointsValue}>{formatSteps(pointBalance(user))}</p>
       </GameWindow>
       <div className={s.rows}>
-        <RowButton icon={<img src={treasureIcon} alt="" />} label="ガチャ" onClick={() => navigate('treasure-gacha')} />
-        <RowButton icon={<img src={heroSmall} height={34} alt="" />} label="着がえ" onClick={() => navigate('treasure-dress')} />
-        <RowButton icon={<img src={starIcon} alt="" />} label="図鑑" onClick={() => navigate('treasure-zukan')} />
-        <RowButton icon={<img src={pointSmall} alt="" />} label="お店の 特典" onClick={() => navigate('treasure-coupons')} />
+        <RowButton icon={<img src={gachaIcon} alt="" />} label="ガチャ" onClick={() => navigate('treasure-gacha')} />
+        <RowButton icon={<img src={dressIcon} alt="" />} label="着がえ" onClick={() => navigate('treasure-dress')} />
+        {/* しるしだけでは 何の ことか わからないので、ことばも そえる */}
+        <RowButton
+          icon={
+            <NewsMark show={news.treasure}>
+              <img src={zukanIcon} alt="" />
+            </NewsMark>
+          }
+          label="図鑑"
+          value={news.treasure ? 'もらえます' : undefined}
+          onClick={() => navigate('treasure-zukan')}
+        />
+        <RowButton icon={<img src={couponIcon} alt="" />} label="お店の 特典" onClick={() => navigate('treasure-coupons')} />
       </div>
       <Note className={s.pointsNote}>ポイントは、歩いて 敵を たおすと たまります</Note>
     </Screen>
