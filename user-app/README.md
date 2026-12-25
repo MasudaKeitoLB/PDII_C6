@@ -53,6 +53,7 @@ select hoho.upsert_admin_account(
 | `node scripts/check-server.mjs --write` | 「確認用 テスト」を 1人 作って 登録から ログインまで 通す（作った人は チームで 消す） |
 | `npm run e2e:sync` | にせの サーバーで 同期を 確かめる（`.env.e2e-sync`。本物の サーバーには つながない） |
 | `npm run e2e:admin` | にせの サーバーで 管理者画面（分岐・認証・一覧・測定結果・目標変更・共有停止）を 確かめる |
+| `npm run e2e:social` | メモリ上の Postgres に 本物の SQL を 流し、2台の 端末で ともだち・歩く会・ありがとうを 確かめる |
 
 ### 公開（GitHub Pages）
 

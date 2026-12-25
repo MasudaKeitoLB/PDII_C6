@@ -34,7 +34,7 @@ const SAMPLE = `s.resetAll(); s.loginAs('s-yamada');`;
 const SIZE = (size) => `s.setTextSize(s.getStore().sessionUserId, '${size}');`;
 const ADMIN = (id) => `s.setAdminSession('${id}');`;
 
-/** 調べる場面：[名前, 準備, 画面] */
+/** 調べる場面：[名前, 準備, 画面, 開いてから 押す ボタン（画面の 中で 進む ところまで 調べるとき）] */
 const CASES = [];
 const userRoutes = ['home', 'records', 'records-month', 'me', 'me-goal', 'me-text-size', 'me-share', 'me-share-stop', 'me-profile', 'me-profile-name', 'me-profile-nickname', 'me-profile-height', 'me-profile-weight'];
 for (const r of ['start', 'register-name', 'register-birthday', 'register-letter', 'register-nickname', 'register-gender', 'register-height', 'register-weight', 'register-goal', 'register-share', 'register-permission', 'register-ready', 'login-name', 'login-birthday', 'login-letter'])
@@ -51,12 +51,40 @@ for (const r of ['tutorial', 'together-quests', 'treasure-zukan', 'records-title
   CASES.push([`new-${r}`, NEW_USER, r]);
   for (const size of ['normal', 'large', 'xlarge']) CASES.push([`sample-${size}-${r}`, SAMPLE + SIZE(size), r]);
 }
+// ともだち・いっしょに歩く会・ありがとう（S-03・S-04・S-05）。見本の 相手と 会で 開く
+const SOCIAL = (calls) => `return import('/src/lib/social.ts').then(async (m) => { for (const [name, args] of ${JSON.stringify(calls)}) await m.socialAct('s-yamada', name, args); });`;
+const FRIENDS = SOCIAL([['number', { p_action: 'create' }]]);
+const IN_CLUB = `return import('/src/lib/socialDemo.ts').then((d) => import('/src/lib/social.ts').then((m) => m.socialAct('s-yamada', 'club_join', { p_number: d.DEMO_CLUBS[0].number })));`;
+for (const [name, prep, route, taps] of [
+  ['together', '', 'together'],
+  ['together-news', FRIENDS, 'together'],
+  ['friends-first', '', 'together-friends'],
+  ['friends', FRIENDS, 'together-friends'],
+  ['friends-number', FRIENDS, 'together-friends', ['番号を 見せる']],
+  ['friends-enter', FRIENDS, 'together-friends', ['番号を 入れる']],
+  ['friends-answer', FRIENDS, 'together-friends', [/^とみこ/]],
+  ['friends-person', FRIENDS, 'together-friends', [/^ふみえ/]],
+  ['friends-block', FRIENDS, 'together-friends', [/^ふみえ/, 'もう 受け取らない']],
+  ['friends-report', FRIENDS, 'together-friends', [/^ふみえ/, 'もう 受け取らない', '運営の人にも 知らせる']],
+  ['friends-settings', FRIENDS, 'together-friends', ['設定']],
+  ['thanks', FRIENDS, 'together-thanks'],
+  ['thanks-to', FRIENDS, 'together-thanks', ['ありがとうを 送る']],
+  ['thanks-word', FRIENDS, 'together-thanks', ['ありがとうを 送る', /^まさお/]],
+  ['club-first', '', 'together-community'],
+  ['club-search', '', 'together-community', ['会を さがす']],
+  ['club-join', '', 'together-community', ['会を さがす', /^さくらの会/]],
+  ['club-name', '', 'together-community', ['新しく 作る']],
+  ['club', IN_CLUB, 'together-community'],
+  ['club-members', IN_CLUB, 'together-community', [/^なかま/]],
+  ['club-leave', IN_CLUB, 'together-community', ['会を ぬける']],
+])
+  for (const size of ['normal', 'large', 'xlarge']) CASES.push([`social-${size}-${name}`, SAMPLE + SIZE(size) + prep, route, taps]);
 for (const r of ['admin-login', 'admin-pc-login']) CASES.push([`guest-${r}`, `s.resetAll(); s.setAdminSession(null);`, r]);
 for (const r of ['admin-list', 'admin-user']) CASES.push([`cm-${r}`, SAMPLE + ADMIN('cm-sato-0412'), r]);
 for (const r of ['admin-pc-list', 'admin-pc-user']) CASES.push([`staff-${r}`, SAMPLE + ADMIN('temari-tamura01'), r]);
 
 let broken = 0;
-for (const [name, prep, route] of CASES) {
+for (const [name, prep, route, taps = []] of CASES) {
   if (ONLY && !ONLY.some((o) => name.includes(o))) continue;
   await go('start');
   await store(prep);
@@ -70,6 +98,10 @@ for (const [name, prep, route] of CASES) {
     await go(route);
   }
   const frame = page.locator('[data-frame]').first();
+  for (const tap of taps) {
+    await frame.getByRole('button', typeof tap === 'string' ? { name: tap, exact: true } : { name: tap }).first().click();
+    await page.waitForTimeout(350);
+  }
   await frame.screenshot({ path: `${OUT}/${name}.png` });
   const found = await page.evaluate(() => {
     const frame = document.querySelector('[data-frame]');
