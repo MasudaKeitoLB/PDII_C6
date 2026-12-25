@@ -721,24 +721,50 @@ await test('40 エリア1をこえると、こえたことの行が出て、ホ�
   assert(area === 2, `ホームの敵が ${enemy}（エリア${area}）`);
 });
 
-// エリア5（みのりの里山）の敵は まだ絵が無い。絵ができたら、まだ絵の無い エリアに うつす
-await test('41 絵の無い敵（エリア5以降）が出ても、代わりの絵が出て、コンソールのエラーが 0件', async () => {
+// 絵の無い敵を テストの中で 作る：絵の表（enemySprites.ts）の 返事から、エリア5の敵の 絵だけを 抜く。
+// アプリの コードは そのまま。エリア5の 絵が ある ときも 無い ときも、同じ 状態に なる
+await test('41 絵の無い敵が出ても、代わりの絵が出て、コンソールのエラーが 0件', async () => {
   const before = problems.length;
-  await reset();
-  await enterSample();
-  // 580,000歩：エリア5の道の中（エリア4の 450,000歩と 同じ 道のり）。750歩の区切りに ちょうど合うので、このあと 2,345歩で 3体に会う
-  await walkInStore(580000 - YAMADA_START);
-  await go('records');
-  await go('home');
-  await visible(page.getByLabel('いまいる所：みのりの里山'), 'エリア5の名前');
-  await visible(page.locator('[data-frame] svg[data-placeholder]'), 'ホームの 代わりの絵');
-  await page.getByRole('button', { name: /^2,345歩 歩いて 止まったことにする/ }).click();
-  await waitHash('adventure-result');
-  await visible(page.getByRole('list', { name: /^たおした敵/ }).locator('svg[data-placeholder]'), '成果の 代わりの絵');
-  const count = await page.getByRole('list', { name: /^たおした敵/ }).locator('svg[data-placeholder]').count();
-  assert(count === 3, `代わりの絵が ${count}こ`);
-  await page.waitForTimeout(300);
-  assert(problems.length === before, problems.slice(before, before + 3).join(' / '));
+  const TABLE = /\/src\/data\/enemySprites\.ts(\?|$)/;
+  const ids = await page.evaluate(async () => {
+    const d = await import('/src/data/enemies.ts');
+    return d.ENEMIES.filter((e) => e.area === 5).map((e) => e.id);
+  });
+  assert(ids.length === 14, `エリア5の敵が ${ids.length}体`);
+  // 「"…/enemy-<id>.svg": 読みこんだ絵,」の 1組を まるごと 消す
+  const entry = new RegExp(`"[^"]*/enemy-(?:${ids.join('|')})(?:-small)?\\.svg"\\s*:\\s*[\\w$]+\\s*,?`, 'g');
+  let served = 0;
+  await page.route(TABLE, async (route) => {
+    const response = await route.fetch();
+    served += 1;
+    await route.fulfill({ response, body: (await response.text()).replace(entry, '') });
+  });
+  try {
+    await page.reload();
+    await page.waitForSelector('aside');
+    assert(served > 0, '絵の表を 読みこんで いない');
+    await reset();
+    await enterSample();
+    // 580,000歩：エリア5の道の中（エリア4の 450,000歩と 同じ 道のり）。750歩の区切りに ちょうど合うので、このあと 2,345歩で 3体に会う
+    await walkInStore(580000 - YAMADA_START);
+    await go('records');
+    await go('home');
+    await visible(page.getByLabel('いまいる所：みのりの里山'), 'エリア5の名前');
+    await visible(page.locator('[data-frame] svg[data-placeholder]'), 'ホームの 代わりの絵');
+    await page.getByRole('button', { name: /^2,345歩 歩いて 止まったことにする/ }).click();
+    await waitHash('adventure-result');
+    const list = page.getByRole('list', { name: /^たおした敵/ });
+    await visible(list.locator('svg[data-placeholder]'), '成果の 代わりの絵');
+    const count = await list.locator('svg[data-placeholder]').count();
+    assert(count === 3, `代わりの絵が ${count}こ`);
+    await page.waitForTimeout(300);
+    assert(problems.length === before, problems.slice(before, before + 3).join(' / '));
+  } finally {
+    // もとの 絵の表に もどす（このあとの テストに のこさない）
+    await page.unroute(TABLE);
+    await page.reload();
+    await page.waitForSelector('aside');
+  }
 });
 
 // ---- 演出と音・設定 ----
