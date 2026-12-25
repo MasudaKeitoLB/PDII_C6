@@ -8,7 +8,7 @@ import { canSeeUser } from './admin.ts';
 import { canStartLap } from './game.ts';
 import { readJson, removeKey, writeJson } from './storage.ts';
 import * as store from './store.ts';
-import { parsePulled } from './syncMerge.ts';
+import { parsePulled, type LocalSide } from './syncMerge.ts';
 import type { AdminAccount, AppUser, Profile } from './types.ts';
 
 const at = (y: number, m: number, d: number, h = 0, min = 0, s = 0) => new Date(y, m - 1, d, h, min, s);
@@ -413,8 +413,10 @@ const pulled = (over: Record<string, unknown> = {}) => {
   return p;
 };
 
+const SIDE: LocalSide = { mine: {}, unsent: new Set(), asked: null, since: '2025-12-01' };
+
 test('adoptServerUser：この端末に いない人を 加えて ログインする', () => {
-  const u = store.adoptServerUser(pulled());
+  const u = store.adoptServerUser(pulled(), SIDE);
   assert.equal(store.getStore().sessionUserId, u.id);
   assert.deepEqual(u.birthday, PROFILE.birthday);
   assert.equal(u.nickname, 'みどり');
@@ -426,13 +428,25 @@ test('adoptServerUser：この端末に いない人を 加えて ログイン�
 });
 
 test('adoptServerUser：同じ人が いれば 1人の まま。歩数は 日ごとに 多い ほう', () => {
-  store.adoptServerUser(pulled());
+  store.adoptServerUser(pulled(), SIDE);
   const id = pulled().userId;
   store.recordSteps(id, 2000, NOW);
-  store.adoptServerUser(pulled({ days: [{ date: '2026-12-25', mine: 0, total: 500 }, { date: '2026-12-24', mine: 0, total: 1500 }] }));
+  store.adoptServerUser(pulled({ days: [{ date: '2026-12-25', mine: 0, total: 500 }, { date: '2026-12-24', mine: 0, total: 1500 }] }), SIDE);
   assert.equal(registered().length, 1);
   assert.equal(user(id).days['2026-12-25'], 2000);
   assert.equal(user(id).days['2026-12-24'], 1500);
+});
+
+test('mergeServerUser：この端末に いる人だけに 合わせる。ログインしている人は かわらない', () => {
+  const me = register();
+  assert.equal(store.mergeServerUser(pulled(), SIDE), null);
+  assert.equal(registered().length, 1);
+  store.adoptServerUser(pulled(), SIDE);
+  store.loginAs(me.id);
+  const merged = store.mergeServerUser(pulled({ days: [{ date: '2026-12-24', mine: 0, total: 1500 }] }), SIDE);
+  assert.equal(merged?.days['2026-12-24'], 1500);
+  assert.equal(merged?.game.totalSteps, 1500);
+  assert.equal(store.getStore().sessionUserId, me.id);
 });
 
 // ---------- サンプル・管理者・はじめの 状態 ----------

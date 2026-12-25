@@ -1,16 +1,17 @@
 // サーバーへ 送る・サーバーから ログインで 取りこむ（設計の3章）。
 //
 // 送るのは 次のときだけ：開いたとき／ネットが もどったとき／画面が もどったとき／60秒ごと／変更が積まれて 10秒後（登録は すぐ）。
-// 開いたとき／ネットが もどったとき／画面が もどったとき／60秒ごと には、送ったあとで サーバーの 目標歩数も 取りに行く
-// （管理者が 変えた目標を 取りこむ。M-19）。歩いている間の「変更が積まれて 10秒後」では 取りに行かない。
+// 開いたとき／ネットが もどったとき／画面が もどったとき／60秒ごと には、送ったあとで サーバーの 記録も 取りに行く
+// （ほかの端末で 歩いた分・変えたこと。管理者が 変えた目標。H-03・M-19）。歩いている間の「変更が積まれて 10秒後」では 取りに行かない。
 // 失敗したら 2秒から 2倍ずつ（最大5分）待って やりなおす。送りきれていない分は ブラウザに 残っているので、閉じても なくならない。
 // 同時に 1つしか 走らせない。サーバーの関数は 何度 送っても 同じ結果になるように 作ってある。
 
+import { addDays, dayKey, now } from './dates.ts';
 import { callRpc } from './server.ts';
 import { serverConfig } from './serverConfig.ts';
 import { newToken } from './ids.ts';
 import { nextBase, nextDelay, takeBatch } from './outbox.ts';
-import { adoptServerGoal, adoptServerUser, findUser, getStore, markReceived, removeAppUser } from './store.ts';
+import { adoptServerGoal, adoptServerUser, catchUpOwnSteps, findUser, getStore, markReceived, mergeServerUser, removeAppUser } from './store.ts';
 import {
   adoptAccount,
   ackSent,
@@ -18,16 +19,35 @@ import {
   getDeviceId,
   getSyncData,
   hasPendingGoal,
+  hasPendingProfile,
+  hasPendingShare,
   isUuid,
   markRegistered,
   onQueued,
+  reconcileDays,
   removeAccount,
   setAccountState,
   setLeaving,
   trackGame,
+  trackGoal,
+  trackProfile,
   trackRegister,
+  trackShare,
 } from './syncQueue.ts';
-import { birthdayText, mineOf, parsePulled, parseServerGoal, shouldAdoptServerGoal, type RegisterPayload } from './syncMerge.ts';
+import {
+  birthdayText,
+  compareGame,
+  isLater,
+  mineOf,
+  parsePulled,
+  parseServerGoal,
+  shouldAdoptServerGoal,
+  type LocalSide,
+  type MergeItem,
+  type PulledUser,
+  type RegisterPayload,
+  type WireGame,
+} from './syncMerge.ts';
 import type { AppUser, LoginCredentials } from './types.ts';
 
 const QUEUE_DELAY_MS = 10_000;
@@ -41,6 +61,7 @@ interface RpcStatus {
   seconds?: number;
   skipped?: number;
   user?: unknown;
+  stepsTotal?: unknown;
 }
 
 let started = false;
@@ -51,7 +72,7 @@ let dueAt = Infinity;
 let backoff: number | null = null;
 /** 失敗したあと この時刻までは 送らない（60秒ごと・画面が もどったとき などでは 早めない） */
 let blockedUntil = 0;
-/** 次に 送るときに、サーバーの 目標歩数も 取りに行くか（開いたときは 取りに行く） */
+/** 次に 送るときに、サーバーの 記録も 取りに行くか（開いたときは 取りに行く） */
 let pullRequested = true;
 
 function requestPull(): void {
@@ -98,6 +119,8 @@ function received(userId: string, at: unknown): void {
 
 /** 1人分を 送る。通信の失敗なら false（あとで やりなおす） */
 async function flushAccount(userId: string): Promise<boolean> {
+  // 台帳の 歩数が 表示に まだ 入っていなければ、送る前に そろえる
+  catchUpOwnSteps(userId);
   const account = getAccount(userId);
   if (!account || account.state !== 'active') return true;
 
@@ -158,6 +181,65 @@ async function pullGoal(userId: string): Promise<void> {
   }
 }
 
+/** サーバーが 日ごとの 記録を 返すのは 400日分。それより すこし 新しい 日までを くらべる */
+const SINCE_DAYS = 395;
+
+function localSide(userId: string, asked: AppUser | null): LocalSide {
+  const unsent = new Set<MergeItem>();
+  if (hasPendingProfile(userId)) unsent.add('profile');
+  if (hasPendingGoal(userId)) unsent.add('goal');
+  for (const target of ['facility', 'careManager'] as const) if (hasPendingShare(userId, target)) unsent.add(target);
+  return { mine: getSyncData().localDays[userId] ?? {}, unsent, asked, since: dayKey(addDays(now(), -SINCE_DAYS)) };
+}
+
+/**
+ * サーバーの 記録を 取りに行き、この端末の 記録に 合わせる：ほかの端末で 歩いた分（冒険も 進む）、ほかの端末で 変えた
+ * 見せる相手・プロフィール・目標、管理者が 変えた 目標・担当（H-03・M-19）。何度 取りこんでも 同じ結果に なる。
+ * 失敗しても 送る処理には 響かせない（関数が まだ サーバーに 入っていない ときは 目標だけを 取りに行く）
+ */
+async function pullUser(userId: string): Promise<void> {
+  const account = getAccount(userId);
+  if (!account || account.state !== 'active' || !account.registered) return;
+  const asked = findUser(userId);
+  const res = await callRpc<RpcStatus>('hoho_pull_user', { p_token: account.token });
+  if (!res.ok && res.reason !== 'http') return;
+  if (res.ok && res.data.status === 'invalid_token') {
+    setAccountState(userId, 'invalid', account.token);
+    return;
+  }
+  const pulled = res.ok && res.data.status === 'ok' ? parsePulled(res.data.user, res.data.stepsTotal) : null;
+  if (!pulled || pulled.userId !== userId) return pullGoal(userId);
+  const side = localSide(userId, asked);
+  reconcileDays(userId, account.token, mineOf(pulled.days), side.since);
+  const merged = mergeServerUser(pulled, side);
+  if (merged) resendMissing(merged, pulled, side);
+}
+
+/** この端末で 変えたのに サーバーに 届いていなかった ものを 送りなおす（同じ変更は 1回だけ） */
+const resent = new Set<string>();
+function resendMissing(user: AppUser, pulled: PulledUser, side: LocalSide): void {
+  const once = (item: MergeItem, changedAt: string | null | undefined) => {
+    const key = `${user.id}:${item}:${changedAt}`;
+    if (!changedAt || side.unsent.has(item) || resent.has(key)) return false;
+    resent.add(key);
+    return true;
+  };
+  const game = pulled.game as Partial<WireGame> | null;
+  if (!game || compareGame(user.game, { totalSteps: Number(game.totalSteps), lap: Number(game.lap), pos: Number(game.pos) }) > 0) trackGame(user);
+  for (const target of ['facility', 'careManager'] as const) {
+    const { agreed, changedAt } = user.shares[target];
+    // 端末では「見せていない」のに サーバーでは 見える：やめたことが 届いていない
+    if (!agreed && pulled.shares[target]?.agreed && once(target, changedAt)) trackShare(user.id, target, false, changedAt);
+  }
+  const { profile } = pulled;
+  if (user.dailyGoalSteps !== profile.dailyGoalSteps && isLater(user.goalChangedAt, pulled.goalChangedAt) && once('goal', user.goalChangedAt)) {
+    trackGoal(user.id, user.dailyGoalSteps, user.goalChangedAt!);
+  }
+  if (pulled.profileChangedAt !== null && isLater(user.profileChangedAt, pulled.profileChangedAt) && once('profile', user.profileChangedAt)) {
+    trackProfile(user, new Date(user.profileChangedAt!));
+  }
+}
+
 export async function flush(): Promise<void> {
   if (serverConfig.status !== 'on') return;
   if (running) {
@@ -173,7 +255,7 @@ export async function flush(): Promise<void> {
       if (!(await flushAccount(userId))) failed = true;
       else if (getAccount(userId)?.leaving) {
         if (!(await finishLogout(userId))) failed = true;
-      } else if (pull) await pullGoal(userId).catch(() => undefined);
+      } else if (pull) await pullUser(userId).catch(() => undefined);
     }
   } catch (e) {
     // 思わぬ失敗（保存できない など）でも 止めずに あとで やりなおす
@@ -183,7 +265,7 @@ export async function flush(): Promise<void> {
     running = false;
   }
   if (failed) {
-    // 送れなかった人の 目標は 次に 送れたときに 取りに行く
+    // 送れなかった人の 記録は 次に 送れたときに 取りに行く
     if (pull) pullRequested = true;
     const delay = nextDelay(backoff);
     backoff = nextBase(backoff);
@@ -314,7 +396,7 @@ export async function loginOnServer(credentials: LoginCredentials): Promise<Serv
   // 形のちがう返事は 使わない（こわれた記録を 端末に 入れない）
   if (!pulled) return { status: 'offline' };
   adoptAccount(pulled.userId, token, mineOf(pulled.days));
-  const adopted = adoptServerUser(pulled);
+  const adopted = adoptServerUser(pulled, localSide(pulled.userId, null));
   // この端末の ゲームのほうが 進んでいれば 送る（サーバーは 進んでいるほうを 残すので、同じでも かまわない）
   trackGame(adopted);
   schedule(0, true);

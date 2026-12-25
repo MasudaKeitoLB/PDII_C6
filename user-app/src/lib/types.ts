@@ -113,6 +113,8 @@ export interface AppUser extends Profile {
   careManagerId: string | null;
   /** サーバーから取得した 担当ケアマネージャーの名前（表示用） */
   careManagerName?: string | null;
+  /** サーバーから取得した 施設の名前（表示用） */
+  facilityName?: string | null;
   shares: Record<ShareTarget, ShareState>;
   textSize: TextSize;
   /** 日ごとの歩数（日付 YYYY-MM-DD → 歩数） */
@@ -124,6 +126,13 @@ export interface AppUser extends Profile {
    * 管理者も 目標を 変えるので、サーバーの 目標の 変更日時と くらべて あとのほうを残す。前の版の 記録には ない
    */
   goalChangedAt?: string | null;
+  /** 名前・呼び名・身長・体重・文字の大きさを 最後に 変えた日時（goalChangedAt と 同じ 使い方）。前の版の 記録には ない */
+  profileChangedAt?: string | null;
+  /**
+   * この端末で 歩いた分の うち、もう days と game に 入れた歩数（日付 → 歩数）。サーバーと つながっている人だけ。
+   * 送る分の 台帳（syncQueue の localDays）に ここを 追いつかせるので、同じ歩数を 2回 入れない（H-03）
+   */
+  ownDays?: Record<string, number>;
   game: GameState;
   /** サブMVPの 遊びの記録。前の版の 記録には ない（読むときは lib/play.ts の playOf を 使う） */
   play?: PlayState;

@@ -1,13 +1,15 @@
 // サーバーとやりとりする 形と、記録の合わせ方（タスク1・設計の4章）。
 // ブラウザにも React にも 頼らないので、node --test で そのまま確かめられる。
 //
-// 合わせ方の決まり
-// - ゲーム：（累計の歩数, 何巡り目）が 大きいほうを残す。会った敵は 敵ごとに 大きいほう。画面用の pending は 送らない
-// - 日ごとの歩数：端末の値と サーバーの合計の 大きいほう（2台で歩いても 減らない）
-// - 目標歩数：本人も 管理者も 変えるので、目標だけの 変更日時で あとのほうを残す（プロフィールの ほかの項目とは 別）
+// 合わせ方の決まり（何度 取りこんでも 同じ結果に なり、歩数は へらない・二重に ならない）
+// - 日ごとの歩数：ほかの端末の分（サーバーの 合計 − サーバーに ある この端末の分）＋ この端末で 歩いた分
+// - ゲーム：先へ 進んでいるほうを残し、すべての端末で 歩いた 合計に 足りない分だけ 進める。会った敵は 敵ごとに 大きいほう
+// - 目標歩数・プロフィール：それぞれの 変更日時で あとのほうを残す。まだ 送っていない 変更は 端末のものを 守る
+// - 記録を見せる相手：迷ったら「見せない」ほう
+// - 施設・担当の ケアマネージャー：サーバーのもの
 
 import { fnv1a } from './random.ts';
-import { normalizeGame } from './game.ts';
+import { bossAt, normalizeGame, walk } from './game.ts';
 import type { AppUser, CompleteBirthday, EnemyId, GameState, Gender, ShareState, ShareTarget, TextSize } from './types.ts';
 
 // ---------- サーバーに送る形 ----------
@@ -112,10 +114,13 @@ export function shouldAdoptServerGoal(
   pendingLocalGoal: boolean,
 ): boolean {
   if (pendingLocalGoal || server.goalChangedAt === null || server.dailyGoalSteps === local.dailyGoalSteps) return false;
-  const serverAt = Date.parse(server.goalChangedAt);
-  const localAt = typeof local.goalChangedAt === 'string' ? Date.parse(local.goalChangedAt) : Number.NaN;
-  if (Number.isNaN(localAt)) return true;
-  return serverAt > localAt;
+  return isLater(server.goalChangedAt, local.goalChangedAt);
+}
+
+/** a が b より あとの 日時か。日時が ない・読めない ものは いちばん 前と みる（サーバーと 端末で 書き方が ちがうので 文字では くらべない） */
+export function isLater(a: string | null | undefined, b: string | null | undefined): boolean {
+  const time = (v: string | null | undefined) => (typeof v === 'string' ? Date.parse(v) || 0 : 0);
+  return time(a) > time(b);
 }
 
 export function toRegisterPayload(user: AppUser): RegisterPayload {
@@ -141,23 +146,36 @@ export function toRegisterPayload(user: AppUser): RegisterPayload {
 
 // ---------- ゲームの合わせ方 ----------
 
-/** 正：a が 先へ進んでいる／負：b が 先へ進んでいる／0：同じ */
-export function compareGame(a: Pick<GameState, 'totalSteps' | 'lap'>, b: Pick<GameState, 'totalSteps' | 'lap'>): number {
-  if (a.totalSteps !== b.totalSteps) return a.totalSteps - b.totalSteps;
-  return a.lap - b.lap;
+/**
+ * 正：a が 先へ進んでいる／負：b が 先へ進んでいる／0：同じ。
+ * 次の巡りを はじめたことを もどさないように、巡りを 先に くらべる（ほかの端末が 前の巡りを 先まで 歩いていても、新しい 巡りのほう）
+ */
+export function compareGame(a: Pick<GameState, 'totalSteps' | 'lap' | 'pos'>, b: Pick<GameState, 'totalSteps' | 'lap' | 'pos'>): number {
+  return a.lap - b.lap || a.totalSteps - b.totalSteps || a.pos - b.pos;
 }
 
-/** 進んでいるほうを 残し、会った敵は 敵ごとに 大きいほうにする。pending は 端末の（local）ものだけ 残す */
+/** まだ 見せていない 成果は 端末のものを 残し、いまの レベルと ボスに そろえる */
+const keepPending = (game: GameState, pending: GameState['pending']): GameState => ({
+  ...game,
+  pending: pending && { ...pending, toLevel: game.level, boss: bossAt(game.pos) },
+});
+
+/** 進んでいるほうを 残し、会った敵は 敵ごとに 大きいほうにする。pending は 端末の（local）ものを 残す */
 export function mergeGame(local: GameState, remote: GameState): GameState {
-  const localWins = compareGame(local, remote) >= 0;
-  const winner = localWins ? local : remote;
+  const winner = compareGame(local, remote) >= 0 ? local : remote;
   const seen: GameState['seen'] = {};
   for (const source of [local.seen, remote.seen]) {
     for (const [id, times] of Object.entries(source) as [EnemyId, number][]) {
       seen[id] = Math.max(seen[id] ?? 0, times);
     }
   }
-  return { ...winner, seen, pending: localWins ? local.pending : null };
+  return keepPending({ ...winner, seen }, local.pending);
+}
+
+/** ほかの端末で 歩いた分に 追いつく。成果の画面には 出さない（いきなり 知らない 成果が 出て おどろかないように） */
+export function catchUpGame(game: GameState, totalSteps: number): GameState {
+  if (!(totalSteps > game.totalSteps)) return game;
+  return keepPending(walk({ ...game, pending: null }, totalSteps - game.totalSteps), game.pending);
 }
 
 // ---------- サーバーから 取りこむ形 ----------
@@ -184,11 +202,21 @@ export interface PulledUser {
     dailyGoalSteps: number;
     textSize: TextSize;
   };
+  /** プロフィール・目標を 最後に 変えた日時。前の版の サーバーは 返さない（null） */
+  profileChangedAt: string | null;
+  goalChangedAt: string | null;
   facilityId: string | null;
   careManagerId: string | null;
+  /** 見せる相手の 名前。undefined：前の版の サーバーで わからない／null：決まっていない */
+  facilityName?: string | null;
+  careManagerName?: string | null;
   shares: Partial<Record<ShareTarget, ShareState>>;
   game: unknown;
   days: PulledDay[];
+  /** すべての端末・すべての日の 合計（days は 400日分だけ）。前の版の サーバーは 返さない（null） */
+  stepsTotal: number | null;
+  /** その日の 目標歩数（日付 → 歩数） */
+  dayGoals: Record<string, number>;
   lastReceivedAt: string | null;
 }
 
@@ -196,8 +224,13 @@ const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'obj
 const str = (v: unknown): string | null => (typeof v === 'string' ? v : null);
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
-/** サーバーの返事を 確かめて 取りこめる形にする。形がちがえば null（こわれた値は 使わない） */
-export function parsePulled(raw: unknown): PulledUser | null {
+const isDate = (v: string | null): v is string => v !== null && /^\d{4}-\d{2}-\d{2}$/.test(v);
+
+/**
+ * サーバーの返事を 確かめて 取りこめる形にする。形がちがえば null（こわれた値は 使わない）。
+ * stepsTotal は 返事の user の 外側に 入ってくる
+ */
+export function parsePulled(raw: unknown, stepsTotal?: unknown): PulledUser | null {
   if (!isObject(raw) || !isObject(raw.profile)) return null;
   const p = raw.profile;
   const userId = str(raw.userId);
@@ -227,28 +260,46 @@ export function parsePulled(raw: unknown): PulledUser | null {
       const date = str(d.date);
       const mine = num(d.mine);
       const total = num(d.total);
-      if (date && /^\d{4}-\d{2}-\d{2}$/.test(date) && mine !== null && total !== null) days.push({ date, mine: Math.max(0, mine), total: Math.max(0, total) });
+      if (isDate(date) && mine !== null && total !== null) days.push({ date, mine: Math.max(0, mine), total: Math.max(0, total) });
     }
+  }
+
+  const dayGoals: PulledUser['dayGoals'] = {};
+  if (isObject(raw.dayGoals)) {
+    for (const [date, steps] of Object.entries(raw.dayGoals)) if (isDate(date) && num(steps)) dayGoals[date] = steps as number;
   }
 
   return {
     userId,
     registeredAt: str(raw.registeredAt) ?? new Date().toISOString(),
     profile: { name, birthday, letter: str(p.letter), nickname, gender, heightCm, weightKg, dailyGoalSteps, textSize },
+    profileChangedAt: str(raw.profileChangedAt),
+    goalChangedAt: str(raw.goalChangedAt),
     facilityId: str(raw.facilityId),
     careManagerId: str(raw.careManagerId),
+    ...('facilityName' in raw && { facilityName: str(raw.facilityName) }),
+    ...('careManagerName' in raw && { careManagerName: str(raw.careManagerName) }),
     shares,
     game: raw.game ?? null,
     days,
+    stepsTotal: num(stepsTotal),
+    dayGoals,
     lastReceivedAt: str(raw.lastReceivedAt),
   };
 }
 
-/** 日ごとの歩数：端末の値と サーバーの合計の 大きいほう */
-export function mergeDays(local: Record<string, number>, pulled: PulledDay[]): Record<string, number> {
+/** 日ごとの歩数：ほかの端末の分 ＋ この端末で 歩いた分（own。サーバーに まだ 届いていない分も 入る）。いま 出している 数より へらさない */
+export function mergeDays(local: Record<string, number>, pulled: PulledDay[], own: Record<string, number> = {}): Record<string, number> {
   const merged = { ...local };
-  for (const d of pulled) merged[d.date] = Math.max(merged[d.date] ?? 0, d.total);
+  for (const d of pulled) merged[d.date] = Math.max(merged[d.date] ?? 0, d.total - d.mine + Math.max(d.mine, own[d.date] ?? 0));
   return merged;
+}
+
+/** すべての端末で 歩いた 合計：サーバーの 合計 ＋ この端末で 歩いて まだ 届いていない分（since より 前の日は もう 届いている） */
+export function stepsOfAllDevices(p: PulledUser, own: Record<string, number>, since: string): number {
+  const sent = mineOf(p.days);
+  const waiting = Object.entries(own).reduce((sum, [date, n]) => (date >= since ? sum + Math.max(0, n - (sent[date] ?? 0)) : sum), 0);
+  return (p.stepsTotal ?? p.days.reduce((sum, d) => sum + d.total, 0)) + waiting;
 }
 
 /** この端末で 記録した分（端末ごとの 合計を 送りなおすときの もと） */
@@ -263,21 +314,81 @@ export interface PulledDefaults {
   careManagerId: string | null;
 }
 
-/**
- * 取りこんだ人を 端末の利用者にする。
- * この端末に 同じ人が いれば、歩数とゲームだけ 合わせる（プロフィールなどは 端末のものを 残す）
- */
-export function userFromPulled(p: PulledUser, local: AppUser | null, defaults: PulledDefaults): AppUser {
+/** 端末と サーバーの どちらを 残すかを 決める 項目 */
+export type MergeItem = 'profile' | 'goal' | ShareTarget;
+
+/** 取りこむときの、この端末の ようす */
+export interface LocalSide {
+  /** この端末で 歩いた分の 台帳（日付 → 歩数）。端末の記録に ownDays が まだ ないとき（前の版の 記録）に 使う */
+  mine: Record<string, number>;
+  /** まだ 送っていない 変更が ある項目 */
+  unsent: ReadonlySet<MergeItem>;
+  /** サーバーに 聞いたときの 記録。待っている間に 変わった項目は、返事のほうが 古いので 取りこまない */
+  asked: AppUser | null;
+  /** この日より 前の分は もう 届いている（サーバーが 日ごとに 返す 期間の はじめ） */
+  since: string;
+}
+
+const changedAtOf = (u: AppUser, item: MergeItem): string | null | undefined =>
+  item === 'profile' ? u.profileChangedAt : item === 'goal' ? u.goalChangedAt : u.shares[item].changedAt;
+
+/** 記録を見せる相手：サーバーに 聞くまで わからないので、同じなら サーバーの 日時を もらう。見せるほうへは、サーバーのほうが あとの ときだけ */
+function mergeShare(local: ShareState, server: ShareState | undefined): ShareState {
+  if (!server || (server.agreed && !local.agreed && !isLater(server.changedAt, local.changedAt))) return local;
+  return server;
+}
+
+const PROFILE_ITEMS = ['name', 'nickname', 'heightCm', 'weightKg', 'textSize'] as const;
+
+/** この端末に いる人に、サーバーの記録を 合わせる */
+function mergeLocal(p: PulledUser, local: AppUser, remoteGame: GameState, side: LocalSide): AppUser {
+  const mine = (item: MergeItem) => side.unsent.has(item) || (side.asked !== null && changedAtOf(side.asked, item) !== changedAtOf(local, item));
+  const own = { ...(local.ownDays ?? side.mine) };
+  const allSteps = stepsOfAllDevices(p, own, side.since);
+  const days = mergeDays(local.days, p.days, own);
+  for (const [date, n] of Object.entries(mineOf(p.days))) own[date] = Math.max(own[date] ?? 0, n);
+
+  const next: AppUser = {
+    ...local,
+    days,
+    ownDays: own,
+    game: catchUpGame(mergeGame(local.game, remoteGame), Math.max(allSteps, local.game.totalSteps, remoteGame.totalSteps)),
+    lastSyncAt: p.lastReceivedAt ?? local.lastSyncAt,
+    facilityId: p.facilityId ?? local.facilityId,
+    // 名前を 返さない 前の版の サーバーでは、担当が いないのか わからないので 端末のものを 残す
+    careManagerId: p.careManagerName === undefined ? (p.careManagerId ?? local.careManagerId) : p.careManagerId,
+    ...(p.facilityName !== undefined && { facilityName: p.facilityName }),
+    ...(p.careManagerName !== undefined && { careManagerName: p.careManagerName }),
+    shares: {
+      facility: mine('facility') ? local.shares.facility : mergeShare(local.shares.facility, p.shares.facility),
+      careManager: mine('careManager') ? local.shares.careManager : mergeShare(local.shares.careManager, p.shares.careManager),
+    },
+  };
+  // 値が 同じなら 日時だけ サーバーのものに する（端末の時計が 進んでいても、あとからの 変更が 負けないように）
+  if (p.profileChangedAt !== null && !mine('profile')) {
+    const same = PROFILE_ITEMS.every((k) => p.profile[k] === local[k]);
+    if (same || isLater(p.profileChangedAt, local.profileChangedAt)) {
+      for (const k of PROFILE_ITEMS) Object.assign(next, { [k]: p.profile[k] });
+      next.profileChangedAt = p.profileChangedAt;
+    }
+  }
+  if (p.goalChangedAt !== null && !mine('goal')) {
+    const server = { dailyGoalSteps: p.profile.dailyGoalSteps, goalChangedAt: p.goalChangedAt };
+    if (server.dailyGoalSteps === local.dailyGoalSteps || shouldAdoptServerGoal(local, server, false)) Object.assign(next, server);
+  }
+  if (Object.keys(p.dayGoals).length > 0) {
+    // 今日の 目標は、いま 残したほうに そろえる
+    const today = Object.keys(p.dayGoals).sort().at(-1)!;
+    next.dayGoals = { ...local.dayGoals, ...p.dayGoals, ...(next.dailyGoalSteps !== p.profile.dailyGoalSteps && { [today]: next.dailyGoalSteps }) };
+  }
+  return next;
+}
+
+/** 取りこんだ人を 端末の利用者にする。この端末に 同じ人が いれば 合わせる（決まりは この ファイルの はじめ） */
+export function userFromPulled(p: PulledUser, local: AppUser | null, defaults: PulledDefaults, side: LocalSide): AppUser {
   // サーバーの記録には 形の番号（v）が ない。v:3 を つけて 通さないと「古い記録」として 読まれ、歩数や会った敵が 消える
   const remoteGame = normalizeGame(isObject(p.game) ? { ...p.game, v: 3 } : null, fnv1a(p.userId));
-  if (local) {
-    return {
-      ...local,
-      days: mergeDays(local.days, p.days),
-      game: mergeGame(local.game, remoteGame),
-      lastSyncAt: p.lastReceivedAt ?? local.lastSyncAt,
-    };
-  }
+  if (local) return mergeLocal(p, local, remoteGame, side);
   const [year, month, day] = p.profile.birthday.split('-').map(Number);
   const iso = p.registeredAt;
   return {
@@ -293,15 +404,21 @@ export function userFromPulled(p: PulledUser, local: AppUser | null, defaults: P
     kana: null,
     careLevel: null,
     facilityId: p.facilityId ?? defaults.facilityId,
-    careManagerId: p.careManagerId ?? defaults.careManagerId,
+    careManagerId: p.careManagerName === undefined ? (p.careManagerId ?? defaults.careManagerId) : p.careManagerId,
+    ...(p.facilityName !== undefined && { facilityName: p.facilityName }),
+    ...(p.careManagerName !== undefined && { careManagerName: p.careManagerName }),
     shares: {
       facility: p.shares.facility ?? { agreed: false, changedAt: iso },
       careManager: p.shares.careManager ?? { agreed: false, changedAt: iso },
     },
     textSize: p.profile.textSize,
     days: mergeDays({}, p.days),
+    ownDays: mineOf(p.days),
     lastSyncAt: p.lastReceivedAt,
-    game: remoteGame,
+    goalChangedAt: p.goalChangedAt,
+    profileChangedAt: p.profileChangedAt,
+    ...(Object.keys(p.dayGoals).length > 0 && { dayGoals: p.dayGoals }),
+    game: catchUpGame(remoteGame, stepsOfAllDevices(p, {}, side.since)),
     registeredAt: iso,
     sample: false,
   };

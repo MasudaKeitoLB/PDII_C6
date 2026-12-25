@@ -13,8 +13,8 @@ import { normalizeName } from './names.ts';
 import { buildSampleUsers, gameSeed, SAMPLE_CARE_MANAGER_ID, SAMPLE_FACILITY_ID, sampleHistory } from './sampleData.ts';
 import { serverConfig } from './serverConfig.ts';
 import { readJson, removeKey } from './storage.ts';
-import { userFromPulled, type PulledUser } from './syncMerge.ts';
-import { clearSyncData, isTracked, trackGame, trackGoal, trackProfile, trackRegister, trackShare, trackSteps } from './syncQueue.ts';
+import { isLater, userFromPulled, type LocalSide, type PulledUser } from './syncMerge.ts';
+import { clearSyncData, getSyncData, isTracked, trackGame, trackGoal, trackProfile, trackRegister, trackShare, trackSteps } from './syncQueue.ts';
 import { tabState } from './tabState.ts';
 import type { AppUser, LoginCredentials, Profile, ShareTarget, TextSize } from './types.ts';
 
@@ -169,6 +169,7 @@ function newAppUser(profile: Profile, agreed: boolean, at: Date, id?: string): A
     lastSyncAt: iso,
     // 登録で 決めた目標の 日時（管理者が あとで 変えたら、サーバーから 取りこむ）
     goalChangedAt: iso,
+    profileChangedAt: iso,
     // 出会う敵を決める種は 人ごとに ちがう（id から作る）
     game: newGame(fnv1a(userId)),
     registeredAt: iso,
@@ -201,14 +202,23 @@ export function registerAppUser(profile: Profile, agreed: boolean, at: Date = cu
   return user;
 }
 
-/** サーバーに ある人を この端末に 取りこんで ログインする（別の端末で 登録した人が 入るとき）。同じ人が この端末に いれば 歩数とゲームを 合わせる */
-export function adoptServerUser(pulled: PulledUser): AppUser {
-  const { users } = commit((s) => {
-    const local = s.users.find((u) => u.id === pulled.userId) ?? null;
-    const user = userFromPulled(pulled, local, { facilityId: SAMPLE_FACILITY_ID, careManagerId: SAMPLE_CARE_MANAGER_ID });
-    return { ...s, users: local ? s.users.map((u) => (u === local ? user : u)) : [...s.users, user], sessionUserId: user.id };
-  });
-  return users.find((u) => u.id === pulled.userId)!;
+/** サーバーの 記録を 1人分 合わせた 一覧。この端末に いない人は 足す */
+function withPulled(users: AppUser[], pulled: PulledUser, side: LocalSide): AppUser[] {
+  const local = users.find((u) => u.id === pulled.userId) ?? null;
+  const user = userFromPulled(pulled, local, { facilityId: SAMPLE_FACILITY_ID, careManagerId: SAMPLE_CARE_MANAGER_ID }, side);
+  return local ? users.map((u) => (u === local ? user : u)) : [...users, user];
+}
+
+/** サーバーに ある人を この端末に 取りこんで ログインする（別の端末で 登録した人が 入るとき）。同じ人が この端末に いれば 合わせる */
+export function adoptServerUser(pulled: PulledUser, side: LocalSide): AppUser {
+  commit((s) => ({ ...s, users: withPulled(s.users, pulled, side), sessionUserId: pulled.userId }));
+  return findUser(pulled.userId)!;
+}
+
+/** この端末に いる人に、サーバーの 新しい記録を 合わせる（ほかの端末で 歩いた分・変えたこと。H-03）。ログインしている人は かえない */
+export function mergeServerUser(pulled: PulledUser, side: LocalSide): AppUser | null {
+  commit((s) => (s.users.some((u) => u.id === pulled.userId) ? { ...s, users: withPulled(s.users, pulled, side) } : s));
+  return findUser(pulled.userId);
 }
 
 /** サーバーが 記録を 受け取った日時を 入れる（N-19「最後に記録を受け取った日時」） */
@@ -266,19 +276,45 @@ export function loginAs(id: string): void {
 /** 歩数を記録する（M-03）。日ごとの記録・最終受信・冒険が すすむ */
 export function recordSteps(id: string, steps: number, at: Date = currentTime()): AppUser | null {
   if (steps <= 0) return findUser(id);
+  if (!findUser(id)) return null;
   const key = dayKey(at);
   // サーバーに 送っている人は「最後に受け取った日時」を サーバーが 受け取ったときに かえる（markReceived）
   const sent = isTracked(id);
-  // 送る分を 先に 残す。2つの 保存の 間で 止まっても、表示の ほうは つぎに サーバーから 取りこんだとき そろう
-  if (findUser(id)) whenConnected(() => trackSteps(id, key, steps, at));
-  const updated = updateUser(id, (u) => ({
-    ...u,
-    days: { ...u.days, [key]: (u.days[key] ?? 0) + steps },
-    lastSyncAt: sent ? u.lastSyncAt : at.toISOString(),
-    game: walk(u.game, steps),
-  }));
+  // 送る分の 台帳（この端末の 日ごとの 合計）が あれば 先に そちらへ 足し、表示と 冒険を 台帳に 追いつかせる
+  const before = getSyncData().localDays[id];
+  const own = serverConfig.status === 'on' ? trackSteps(id, key, steps, at) : null;
+  const updated = updateUser(id, (u) => {
+    if (own === null) return walkSteps(u, key, steps, at.toISOString());
+    const next = followOwnDays({ ...u, ownDays: u.ownDays ?? before }, { [key]: own });
+    return sent ? next : { ...next, lastSyncAt: at.toISOString() };
+  });
   if (updated) whenConnected(() => trackGame(updated, at));
   return updated;
+}
+
+/** 歩いた分を 1人の 記録に 入れる */
+function walkSteps(u: AppUser, key: string, steps: number, lastSyncAt = u.lastSyncAt): AppUser {
+  return { ...u, days: { ...u.days, [key]: (u.days[key] ?? 0) + steps }, lastSyncAt, game: walk(u.game, steps) };
+}
+
+/**
+ * この端末で 歩いた分の 台帳（own：日付 → 合計）に、表示と 冒険を 追いつかせる。まだ 入れていない分だけ 足すので、
+ * ほかのタブと 重なって 2回 当てても 二重に ならず、とちゅうで 止まっても つぎに そろう（H-03）
+ */
+function followOwnDays(u: AppUser, own: Record<string, number>): AppUser {
+  let next = u;
+  for (const [key, total] of Object.entries(own)) {
+    const more = total - (next.ownDays?.[key] ?? 0);
+    if (more > 0) next = { ...walkSteps(next, key, more), ownDays: { ...next.ownDays, [key]: total } };
+  }
+  return next;
+}
+
+/** 台帳に あるのに まだ 表示と 冒険に 入っていない分を 入れる（ほかのタブと 書きこみが 重なったあと など） */
+export function catchUpOwnSteps(id: string): void {
+  const own = getSyncData().localDays[id];
+  // 前の版の 記録（ownDays が ない）は、台帳の分が もう 入っている
+  if (own) updateUser(id, (u) => (u.ownDays ? followOwnDays(u, own) : { ...u, ownDays: own }));
 }
 
 /** 冒険の成果を見おわった */
@@ -302,16 +338,21 @@ export function updatePlay(id: string, fn: (play: PlayState, user: AppUser) => P
   });
 }
 
-export function setTextSize(id: string, textSize: TextSize): void {
-  const updated = updateUser(id, (u) => ({ ...u, textSize }));
-  if (updated) whenConnected(() => trackProfile(updated));
+export function setTextSize(id: string, textSize: TextSize, at: Date = currentTime()): void {
+  changeProfile(id, { textSize }, at);
+}
+
+function changeProfile(id: string, patch: Partial<AppUser>, at: Date): void {
+  const profileChangedAt = at.toISOString();
+  const updated = updateUser(id, (u, again) => (again && isLater(u.profileChangedAt, profileChangedAt) ? u : { ...u, ...patch, profileChangedAt }));
+  if (updated) whenConnected(() => trackProfile(updated, at));
 }
 
 /** 記録を見せる相手ごとに 見せる／やめる（M-14・N-14：いつでもやめられる） */
 export function setShare(id: string, target: ShareTarget, agreed: boolean, at: Date = currentTime()): void {
   const changedAt = at.toISOString();
   const updated = updateUser(id, (u, again) =>
-    again && u.shares[target].changedAt > changedAt ? u : { ...u, shares: { ...u.shares, [target]: { agreed, changedAt } } },
+    again && isLater(u.shares[target].changedAt, changedAt) ? u : { ...u, shares: { ...u.shares, [target]: { agreed, changedAt } } },
   );
   if (updated) whenConnected(() => trackShare(id, target, agreed, changedAt));
 }
@@ -322,7 +363,7 @@ export function setShare(id: string, target: ShareTarget, agreed: boolean, at: D
  */
 export function setGoal(id: string, steps: number, at: Date = currentTime()): void {
   const changedAt = at.toISOString();
-  const updated = updateUser(id, (u, again) => (again && (u.goalChangedAt ?? '') > changedAt ? u : { ...u, dailyGoalSteps: steps, goalChangedAt: changedAt }));
+  const updated = updateUser(id, (u, again) => (again && isLater(u.goalChangedAt, changedAt) ? u : { ...u, dailyGoalSteps: steps, goalChangedAt: changedAt }));
   if (updated) whenConnected(() => trackGoal(id, steps, changedAt));
 }
 
@@ -331,9 +372,8 @@ export function adoptServerGoal(id: string, steps: number, changedAt: string): v
   updateUser(id, (u) => ({ ...u, dailyGoalSteps: steps, goalChangedAt: changedAt }));
 }
 
-export function updateProfile(id: string, patch: Partial<Pick<AppUser, 'name' | 'nickname' | 'heightCm' | 'weightKg'>>): void {
-  const updated = updateUser(id, (u) => ({ ...u, ...patch }));
-  if (updated) whenConnected(() => trackProfile(updated));
+export function updateProfile(id: string, patch: Partial<Pick<AppUser, 'name' | 'nickname' | 'heightCm' | 'weightKg'>>, at: Date = currentTime()): void {
+  changeProfile(id, patch, at);
 }
 
 // ---------- 管理者画面 ----------

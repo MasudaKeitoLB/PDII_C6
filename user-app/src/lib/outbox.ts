@@ -5,7 +5,7 @@
 // - 送っている間に 値が かわった項目は、送れても 消さない（rev が ちがうので 残る）
 // - 1回に送るのは 200件まで
 
-import { compareGame, type WireGame, type WireProfilePatch } from './syncMerge.ts';
+import { compareGame, isLater, type WireGame, type WireProfilePatch } from './syncMerge.ts';
 import type { ShareTarget } from './types.ts';
 
 export type ChangeBody =
@@ -63,7 +63,7 @@ export function takeBatch(list: OutboxItem[], userId: string, max = BATCH_MAX): 
 export function isNewer(a: ChangeBody, b: ChangeBody): boolean {
   if (a.type === 'day') return b.type === 'day' && a.steps > b.steps;
   if (a.type === 'game') return b.type === 'game' && compareGame(a.game, b.game) > 0;
-  return 'changedAt' in b && a.changedAt > b.changedAt;
+  return 'changedAt' in b && isLater(a.changedAt, b.changedAt);
 }
 
 /**

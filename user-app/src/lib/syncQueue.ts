@@ -164,12 +164,12 @@ export function trackRegister(user: AppUser, at: Date = new Date()): void {
 }
 
 /**
- * この端末で 歩いた分を 足す。その日の「この端末の合計」を 送る項目に する。
+ * この端末で 歩いた分を 足す。その日の「この端末の合計」を 送る項目に し、その 合計を 返す（追いかけていない人は null）。
  * サーバーと つながっていない間（合言葉を 知らないと 言われた など）も 数えておき、つなぎなおしたときに 送る（adoptAccount）
  */
-export function trackSteps(userId: string, date: string, steps: number, at: Date = new Date()): void {
-  if (!(steps > 0)) return;
-  store.update((d) => {
+export function trackSteps(userId: string, date: string, steps: number, at: Date = new Date()): number | null {
+  if (!(steps > 0)) return null;
+  const next = store.update((d) => {
     const account = d.accounts[userId];
     if (!account) return d;
     const mine = { ...(d.localDays[userId] ?? {}) };
@@ -179,6 +179,7 @@ export function trackSteps(userId: string, date: string, steps: number, at: Date
     return { ...d, localDays, outbox: upsertItem(d.outbox, userId, { type: 'day', date, steps: mine[date], at: at.toISOString() }) };
   });
   if (tracked(userId)) notify(false);
+  return next.accounts[userId] ? next.localDays[userId][date] : null;
 }
 
 /** サーバーに 記録を送っている利用者か（そうなら「最後に記録を受け取った日時」は サーバーが 受け取ったときに かえる） */
@@ -212,6 +213,16 @@ export function hasPendingGoal(userId: string): boolean {
   );
 }
 
+/** まだ送っていない プロフィール（名前・呼び名・身長・体重・文字の大きさ）の変更が あるか */
+export function hasPendingProfile(userId: string): boolean {
+  return getSyncData().outbox.some((x) => x.userId === userId && x.body.type === 'profile');
+}
+
+/** まだ送っていない 見せる／やめる の変更が あるか */
+export function hasPendingShare(userId: string, target: ShareTarget): boolean {
+  return getSyncData().outbox.some((x) => x.userId === userId && x.body.type === 'share' && x.body.target === target);
+}
+
 export function trackShare(userId: string, target: ShareTarget, agreed: boolean, changedAt: string): void {
   if (!keepsChanges(userId)) return;
   queue(userId, { type: 'share', target, agreed, changedAt });
@@ -236,6 +247,33 @@ export function adoptAccount(userId: string, token: string, mine: Record<string,
       outbox,
     };
   });
+}
+
+/**
+ * サーバーから 取りこんだ「この端末の分」（mine）と 台帳を くらべ、サーバーに 足りない日を 送りなおす。
+ * 送った しるしが 残っていて 届いていなかった分も、ここで そろう。since より 前の日は サーバーが 返さないので くらべない
+ */
+export function reconcileDays(userId: string, token: string, mine: Record<string, number>, since: string): void {
+  const at = new Date().toISOString();
+  let missing = false;
+  store.update((d) => {
+    if (d.accounts[userId]?.token !== token) return d;
+    const days = { ...(d.localDays[userId] ?? {}) };
+    let outbox = d.outbox;
+    let changed = false;
+    for (const [date, n] of Object.entries(mine)) {
+      if (n <= (days[date] ?? 0)) continue;
+      days[date] = Math.min(DAY_MAX, n);
+      changed = true;
+    }
+    for (const [date, n] of Object.entries(days)) {
+      if (date < since || n <= (mine[date] ?? 0) || outbox.some((x) => x.key === `day:${userId}:${date}`)) continue;
+      outbox = upsertItem(outbox, userId, { type: 'day', date, steps: n, at });
+      missing = true;
+    }
+    return changed || outbox !== d.outbox ? { ...d, localDays: { ...d.localDays, [userId]: days }, outbox } : d;
+  });
+  if (missing) notify(false);
 }
 
 /**
