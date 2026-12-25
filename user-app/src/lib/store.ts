@@ -14,8 +14,8 @@ import { normalizeName } from './names.ts';
 import { buildSampleUsers, gameSeed, SAMPLE_CARE_MANAGER_ID, SAMPLE_FACILITY_ID, sampleHistory } from './sampleData.ts';
 import { serverConfig } from './serverConfig.ts';
 import { readJson, removeKey } from './storage.ts';
-import { isLater, userFromPulled, type LocalSide, type PulledUser } from './syncMerge.ts';
-import { clearSyncData, getSyncData, isTracked, trackGame, trackGoal, trackProfile, trackRegister, trackShare, trackSteps } from './syncQueue.ts';
+import { catchUpGame, isLater, userFromPulled, type LocalSide, type PulledUser } from './syncMerge.ts';
+import { clearSyncData, currentId, getSyncData, isTracked, trackGame, trackGoal, trackProfile, trackRegister, trackShare, trackSteps } from './syncQueue.ts';
 import { tabState } from './tabState.ts';
 import type { AppUser, LoginCredentials, Profile, ShareTarget, TextSize } from './types.ts';
 
@@ -210,9 +210,12 @@ function withPulled(users: AppUser[], pulled: PulledUser, side: LocalSide): AppU
   return local ? users.map((u) => (u === local ? user : u)) : [...users, user];
 }
 
-/** サーバーに ある人を この端末に 取りこんで ログインする（別の端末で 登録した人が 入るとき）。同じ人が この端末に いれば 合わせる */
-export function adoptServerUser(pulled: PulledUser, side: LocalSide): AppUser {
-  commit((s) => ({ ...s, users: withPulled(s.users, pulled, side), sessionUserId: pulled.userId }));
+/**
+ * サーバーに ある人を この端末に 取りこんで ログインする（別の端末で 登録した人が 入るとき）。同じ人が この端末に いれば 合わせる。
+ * enter が false なら 取りこむだけ（ログアウトの とちゅうで 記録を まとめる とき）
+ */
+export function adoptServerUser(pulled: PulledUser, side: LocalSide, enter = true): AppUser {
+  commit((s) => ({ ...s, users: withPulled(s.users, pulled, side), sessionUserId: enter ? pulled.userId : s.sessionUserId }));
   return findUser(pulled.userId)!;
 }
 
@@ -234,25 +237,52 @@ function sameBirthday(a: LoginCredentials['birthday'], b: LoginCredentials['birt
 }
 
 /**
+ * 名前と 誕生日が 合う人。先に 登録した人から（サーバーの ログインと 同じ 順番。同じ人が 2回 登録していても、いつも 同じ 記録に つながる）。
+ * サンプルの人は さいご
+ */
+function findPeople(credentials: LoginCredentials, includeSamples: boolean): AppUser[] {
+  const name = normalizeName(credentials.name);
+  const time = (u: AppUser) => Date.parse(u.registeredAt) || 0;
+  return store
+    .refresh()
+    .users.filter((u) => (includeSamples || !u.sample) && normalizeName(u.name) === name && sameBirthday(u.birthday, credentials.birthday))
+    .sort((a, b) => Number(a.sample) - Number(b.sample) || time(a) - time(b));
+}
+
+/**
  * 名前・誕生日（・文字）が すべて合う人がいれば ログインする。
- * どれが合わなかったかは 返さない（なりすまし対策 N-13）。同じ人が登録しなおしたときは 新しい登録で入る。
+ * どれが合わなかったかは 返さない（なりすまし対策 N-13）。
  */
 export function loginAppUser(credentials: LoginCredentials, options: { includeSamples?: boolean } = {}): AppUser | null {
-  const name = normalizeName(credentials.name);
-  const includeSamples = options.includeSamples ?? true;
-  const user = [...getStore().users]
-    .reverse()
-    .find(
-      (u) =>
-        (includeSamples || !u.sample) &&
-        normalizeName(u.name) === name &&
-        sameBirthday(u.birthday, credentials.birthday) &&
-        // 文字を 決めた人は 同じ文字のときだけ（C-01）
-        sameLetter(u.letter, credentials.letter),
-    );
+  // 文字を 決めた人は 同じ文字のときだけ（C-01）
+  const user = findPeople(credentials, options.includeSamples ?? true).find((u) => sameLetter(u.letter, credentials.letter));
   if (!user) return null;
   loginAs(user.id);
   return user;
+}
+
+/**
+ * この端末に、お名前・誕生日・文字が ぜんぶ 同じ人が もう いるか（H-02：もう一度 登録しようとしている）。
+ * 文字だけ ちがう人が いても 何も 知らせない（合言葉の文字を ためせる 穴に しない）
+ */
+export function findSameUsers(credentials: LoginCredentials, options: { includeSamples?: boolean } = {}): AppUser[] {
+  return findPeople(credentials, options.includeSamples ?? true).filter((u) => (u.letter ?? null) === credentials.letter);
+}
+
+/**
+ * 同じ人の 2つの 記録を まとめる（H-02）。歩いた分は 先に syncQueue.ts の joinAccount で to の 台帳へ うつしておく。
+ * from で 使っていた 端末は to に うつる。成果の画面には 出さない。何度 呼んでも 同じ
+ */
+export function joinUsers(from: string, to: string): void {
+  const own = getSyncData().localDays[to] ?? {};
+  commit((s) => {
+    const old = s.users.find((u) => u.id === from);
+    const user = s.users.find((u) => u.id === to);
+    if (!old || !user || old === user) return s;
+    const joined = { ...followOwnDays(user, own, true) };
+    if (old.play) joined.play = mergePlay(playOf(joined), old.play);
+    return { ...s, users: s.users.flatMap((u) => (u === old ? [] : u === user ? [joined] : [u])), sessionUserId: s.sessionUserId === from ? to : s.sessionUserId };
+  });
 }
 
 export function logoutAppUser(): void {
@@ -275,15 +305,18 @@ export function loginAs(id: string): void {
 }
 
 /** 歩数を記録する（M-03）。日ごとの記録・最終受信・冒険が すすむ */
-export function recordSteps(id: string, steps: number, at: Date = currentTime()): AppUser | null {
-  if (steps <= 0) return findUser(id);
-  if (!findUser(id)) return null;
+export function recordSteps(walker: string, steps: number, at: Date = currentTime()): AppUser | null {
+  // 同じ人の べつの記録に まとめたあと（H-02）、画面が 前の ID で 呼んでも いまの 記録に 入れる
+  if (steps <= 0) return findUser(currentId(walker));
+  const before = getSyncData().localDays[currentId(walker)];
+  store.refresh();
+  if (!findUser(currentId(walker))) return null;
   const key = dayKey(at);
+  // 送る分の 台帳（この端末の 日ごとの 合計）が あれば 先に そちらへ 足し、表示と 冒険を 台帳に 追いつかせる
+  const own = serverConfig.status === 'on' ? trackSteps(walker, key, steps, at) : null;
+  const id = currentId(walker);
   // サーバーに 送っている人は「最後に受け取った日時」を サーバーが 受け取ったときに かえる（markReceived）
   const sent = isTracked(id);
-  // 送る分の 台帳（この端末の 日ごとの 合計）が あれば 先に そちらへ 足し、表示と 冒険を 台帳に 追いつかせる
-  const before = getSyncData().localDays[id];
-  const own = serverConfig.status === 'on' ? trackSteps(id, key, steps, at) : null;
   const updated = updateUser(id, (u) => {
     if (own === null) return walkSteps(u, key, steps, at.toISOString());
     const next = followOwnDays({ ...u, ownDays: u.ownDays ?? before }, { [key]: own });
@@ -301,9 +334,10 @@ function walkSteps(u: AppUser, key: string, steps: number, lastSyncAt = u.lastSy
 /**
  * この端末で 歩いた分の 台帳（own：日付 → 合計）に、表示と 冒険を 追いつかせる。まだ 入れていない分だけ 足すので、
  * ほかのタブと 重なって 2回 当てても 二重に ならず、とちゅうで 止まっても つぎに そろう（H-03）。
- * 台帳が 0 の日は、べつの日へ うつした分（M-05）。もとの日から 引くので、冒険は 進まない
+ * 台帳が 0 の日は、べつの日へ うつした分（M-05）。もとの日から 引くので、冒険は 進まない。
+ * quiet：成果の画面に 出さない
  */
-function followOwnDays(u: AppUser, own: Record<string, number>): AppUser {
+function followOwnDays(u: AppUser, own: Record<string, number>, quiet = false): AppUser {
   const days = { ...u.days };
   const ownDays = { ...u.ownDays };
   let walked = 0;
@@ -318,7 +352,8 @@ function followOwnDays(u: AppUser, own: Record<string, number>): AppUser {
     walked += more;
   }
   if (!changed) return u;
-  return { ...u, days, ownDays, game: walked > 0 ? walk(u.game, walked) : u.game };
+  const game = quiet ? catchUpGame(u.game, u.game.totalSteps + walked) : walked > 0 ? walk(u.game, walked) : u.game;
+  return { ...u, days, ownDays, game };
 }
 
 /** 台帳に あるのに まだ 表示と 冒険に 入っていない分を 入れる（ほかのタブと 書きこみが 重なったあと など） */

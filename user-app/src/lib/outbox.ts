@@ -15,7 +15,8 @@ interface Changed {
 }
 
 export type ChangeBody =
-  | { type: 'day'; date: string; steps: number; at: string }
+  // joined：同じ人の べつの記録から まとめた 歩数（H-02）。まとめた 先に 登録する 前の 日でも、サーバーは 歩いた日の まま 受けとる
+  | { type: 'day'; date: string; steps: number; at: string; joined?: true }
   | { type: 'game'; game: WireGame; at: string }
   | ({ type: 'profile'; profile: WireProfilePatch } & Changed)
   // 目標歩数だけは 別に送る（管理者も 変えるので、ほかの項目の 変更で 上書きしないように。サーバーは 目標の 変更日時で くらべる）

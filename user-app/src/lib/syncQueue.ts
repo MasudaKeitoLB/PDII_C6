@@ -30,6 +30,13 @@ export interface Account {
   serverAt?: string;
   /** サーバーが 受けとらなかった 変更が あった日時。サーバーの 記録に そろえたら null（M-05） */
   lastSyncWarning?: string | null;
+  /** サーバーに ある お名前。合言葉が 使えない間に お名前を 変えても、前の お名前で 入りなおせるように 覚えておく */
+  name?: string;
+  /**
+   * 同じ お名前・誕生日・文字で、先に 登録した 記録が サーバーに あるか（H-02）。まだ わからなければ 入っていない。
+   * none：ない／ask：ある（つづきから はじめるかを 聞く）／join：入りなおした人（あれば 聞かずに まとめる）／apart：ちがう人だと 答えた
+   */
+  older?: 'none' | 'ask' | 'join' | 'apart';
 }
 
 export interface SyncData {
@@ -42,6 +49,8 @@ export interface SyncData {
    * 0 は、べつの日へ うつした しるし（moveDay）
    */
   localDays: Record<string, Record<string, number>>;
+  /** 同じ人の べつの記録に まとめた 記録（H-02）：前の ID → いまの ID */
+  joined: Record<string, string>;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -52,7 +61,7 @@ const DAY_MAX = 100_000;
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 function fresh(): SyncData {
-  return { v: 1, deviceId: newUuid(), accounts: {}, outbox: [], localDays: {} };
+  return { v: 1, deviceId: newUuid(), accounts: {}, outbox: [], localDays: {}, joined: {} };
 }
 
 function sanitize(raw: unknown): SyncData {
@@ -70,6 +79,8 @@ function sanitize(raw: unknown): SyncData {
         leaving: a.leaving === true,
         ...(typeof a.serverAt === 'string' && { serverAt: a.serverAt }),
         ...(typeof a.lastSyncWarning === 'string' && { lastSyncWarning: a.lastSyncWarning }),
+        ...(typeof a.name === 'string' && { name: a.name }),
+        ...((a.older === 'none' || a.older === 'ask' || a.older === 'join' || a.older === 'apart') && { older: a.older }),
       };
     }
   }
@@ -87,7 +98,9 @@ function sanitize(raw: unknown): SyncData {
       localDays[id] = clean;
     }
   }
-  return { v: 1, deviceId: raw.deviceId, accounts, outbox, localDays };
+  const joined: SyncData['joined'] = {};
+  if (isObject(raw.joined)) for (const [from, to] of Object.entries(raw.joined)) if (isUuid(from) && isUuid(to)) joined[from] = to;
+  return { v: 1, deviceId: raw.deviceId, accounts, outbox, localDays, joined };
 }
 
 /** 保存してある 中身。2つのタブで 開いても、古い中身で 上書きして 歩数を なくさない（決まりは lib/tabState.ts） */
@@ -105,6 +118,27 @@ function notify(urgent: boolean) {
 
 export function getSyncData(): SyncData {
   return store.get();
+}
+
+/** ほかのタブで 変わっていれば 読みなおす */
+export function refreshSyncData(): SyncData {
+  return store.refresh();
+}
+
+/** 画面に 知らせる（合言葉が 切れた など。L-05） */
+export function subscribeSyncData(listener: () => void): () => void {
+  return store.subscribe(listener);
+}
+
+function follow(joined: SyncData['joined'], userId: string): string {
+  let id = userId;
+  for (let i = 0; i < 20 && joined[id] !== undefined; i++) id = joined[id];
+  return id;
+}
+
+/** べつの記録に まとめた人（H-02）なら、いまの 記録の ID。画面や ほかのタブが 前の ID を 持っていても 歩数を なくさない */
+export function currentId(userId: string): string {
+  return follow(getSyncData().joined, userId);
 }
 
 /** この端末の ID（サーバーは これごとに 歩数を 持つ）。タブごとに ちがう ものに ならないよう、使う前に 保存する */
@@ -157,16 +191,20 @@ function queue(userId: string, change: ChangeBody) {
 
 // ---------- store.ts から 呼ぶ ----------
 
-/** 新しく登録した人を 追いかけはじめる（すぐ サーバーに 登録する） */
+/**
+ * 新しく登録した人を 追いかけはじめる（すぐ サーバーに 登録する）。
+ * 合言葉が 使えない人（invalid）は、サーバーに もう いないと わかったときだけ 呼ぶ：この端末の 記録で 登録しなおす
+ */
 export function trackRegister(user: AppUser, at: Date = now()): void {
-  if (user.sample || !isUuid(user.id) || getAccount(user.id)) return;
+  const known = (d: SyncData) => d.accounts[user.id] !== undefined && d.accounts[user.id].state !== 'invalid';
+  if (user.sample || !isUuid(user.id) || known(getSyncData())) return;
   const account: Account = { token: newToken(), registered: false, register: toRegisterPayload(user), state: 'active', leaving: false };
   store.update((d) => {
-    if (d.accounts[user.id]) return d;
+    if (known(d)) return d;
     // つながらない設定のときに 登録して、あとから つないだ人は、それまでの 歩数も この端末の分として 送る（新しく登録した人は 空）
     const mine: Record<string, number> = {};
     let outbox = d.outbox;
-    for (const [date, n] of Object.entries(user.days)) {
+    for (const [date, n] of Object.entries(d.localDays[user.id] ?? user.days)) {
       if (!(n > 0)) continue;
       mine[date] = Math.min(DAY_MAX, Math.floor(n));
       outbox = upsertItem(outbox, user.id, { type: 'day', date, steps: mine[date], at: at.toISOString() });
@@ -180,9 +218,10 @@ export function trackRegister(user: AppUser, at: Date = now()): void {
  * この端末で 歩いた分を 足す。その日の「この端末の合計」を 送る項目に し、その 合計を 返す（追いかけていない人は null）。
  * サーバーと つながっていない間（合言葉を 知らないと 言われた など）も 数えておき、つなぎなおしたときに 送る（adoptAccount）
  */
-export function trackSteps(userId: string, date: string, steps: number, at: Date = now()): number | null {
+export function trackSteps(walker: string, date: string, steps: number, at: Date = now()): number | null {
   if (!(steps > 0)) return null;
   const next = store.update((d) => {
+    const userId = follow(d.joined, walker);
     const account = d.accounts[userId];
     if (!account) return d;
     const mine = { ...(d.localDays[userId] ?? {}) };
@@ -191,6 +230,7 @@ export function trackSteps(userId: string, date: string, steps: number, at: Date
     if (account.state !== 'active') return { ...d, localDays };
     return { ...d, localDays, outbox: upsertItem(d.outbox, userId, { type: 'day', date, steps: mine[date], at: at.toISOString() }) };
   });
+  const userId = currentId(walker);
   if (tracked(userId)) notify(false);
   return next.accounts[userId] ? next.localDays[userId][date] : null;
 }
@@ -242,27 +282,80 @@ export function trackShare(userId: string, target: ShareTarget, agreed: boolean,
 }
 
 /**
- * サーバーから 取りこんだ人を 追いかけはじめる（この端末での ログインのあと）。mine は サーバーに すでにある この端末の分、
- * serverAt は 取りこんだ 記録の いちばん 新しい日時
+ * サーバーから 取りこんだ人を 追いかけはじめる（この端末での ログインのあと）。mine は サーバーに すでにある この端末の分。
+ * more：取りこんだ 記録の いちばん 新しい日時（serverAt）と お名前（name）、この端末に 台帳が ない ときの 台帳（days）
  */
-export function adoptAccount(userId: string, token: string, mine: Record<string, number>, serverAt?: string): void {
+export function adoptAccount(
+  userId: string,
+  token: string,
+  mine: Record<string, number>,
+  more: { serverAt?: string; name?: string; days?: Record<string, number> } = {},
+): void {
   if (!isUuid(userId)) return;
   const at = now().toISOString();
+  const { serverAt, name, days } = more;
+  const account: Account = { token, registered: true, register: null, state: 'active', leaving: false, ...(serverAt && { serverAt }), ...(name && { name }), older: 'none' };
   store.update((d) => {
-    const merged: Record<string, number> = { ...(d.localDays[userId] ?? {}) };
+    const merged: Record<string, number> = { ...(d.localDays[userId] ?? days) };
     for (const [date, n] of Object.entries(mine)) merged[date] = Math.max(merged[date] ?? 0, Math.min(DAY_MAX, n));
     // サーバーに まだ届いていない この端末の分（つながっていない間に 歩いた分など）は 送りなおす
     let outbox = d.outbox;
     for (const [date, n] of Object.entries(merged)) {
       if (n > (mine[date] ?? 0)) outbox = upsertItem(outbox, userId, { type: 'day', date, steps: n, at });
     }
-    return {
-      ...d,
-      accounts: { ...d.accounts, [userId]: { token, registered: true, register: null, state: 'active', leaving: false, ...(serverAt && { serverAt }) } },
-      localDays: { ...d.localDays, [userId]: merged },
-      outbox,
-    };
+    const { [userId]: _again, ...joined } = d.joined;
+    return { ...d, accounts: { ...d.accounts, [userId]: account }, localDays: { ...d.localDays, [userId]: merged }, outbox, joined };
   });
+}
+
+/**
+ * 同じ人の 2つの 記録を まとめる（H-02）：from で 歩いた分を to の 台帳へ うつす。1回の 書きこみで うつすので、
+ * とちゅうで 止まっても 消えない・二重に ならない。from の ほうは、見せるのを やめてから 合言葉を 片づける（leaving）。
+ * walked は、from に 台帳が ないとき（つながらない設定で 登録した人）の 歩数
+ */
+export function joinAccount(from: string, to: string, walked: Record<string, number>): void {
+  const at = now().toISOString();
+  store.update((d) => {
+    if (from === to || !d.accounts[to] || d.joined[from] !== undefined) return d;
+    const days = { ...(d.localDays[to] ?? {}) };
+    let outbox = d.outbox.filter((x) => x.userId !== from);
+    for (const [date, n] of Object.entries(d.localDays[from] ?? walked)) {
+      if (!(n > 0)) continue;
+      days[date] = Math.min(DAY_MAX, (days[date] ?? 0) + Math.floor(n));
+      outbox = upsertItem(outbox, to, { type: 'day', date, steps: days[date], at, joined: true });
+    }
+    const { [from]: account, ...accounts } = d.accounts;
+    const { [from]: _moved, ...localDays } = d.localDays;
+    if (account?.state === 'active') {
+      const hidden = { agreed: false, changedAt: at };
+      const register = account.register && { ...account.register, shares: { facility: hidden, careManager: hidden } };
+      accounts[from] = { ...account, register, leaving: true };
+      for (const target of ['facility', 'careManager'] as const) {
+        outbox = upsertItem(outbox, from, { type: 'share', target, ...hidden, ...(account.serverAt && { after: account.serverAt }) });
+      }
+    }
+    return { ...d, accounts, outbox, localDays: { ...localDays, [to]: days }, joined: { ...d.joined, [from]: to } };
+  });
+  notify(true);
+}
+
+function setOlder(userId: string, next: (older: Account['older']) => Account['older']): void {
+  updateAccount(userId, (a) => (next(a.older) === a.older ? a : { ...a, older: next(a.older) }));
+}
+
+/** 先に 登録した 記録が あるか（サーバーの 答え）。ちがう人だと 答えたあとは もう 聞かない */
+export function noteOlder(userId: string, found: boolean): void {
+  setOlder(userId, (older) => (older === 'apart' || (found && older === 'join') ? older : found ? 'ask' : 'none'));
+}
+
+/** 入りなおした人：先に 登録した 記録が あると わかったら、聞かずに まとめる */
+export function joinWhenFound(userId: string): void {
+  setOlder(userId, (older) => older ?? 'join');
+}
+
+/** 「ちがう人です」と 答えた */
+export function keepApart(userId: string): void {
+  setOlder(userId, () => 'apart');
 }
 
 /**
@@ -321,7 +414,8 @@ export function removeAccount(userId: string): void {
     if (!(userId in d.accounts) && !(userId in d.localDays) && !d.outbox.some((x) => x.userId === userId)) return d;
     const { [userId]: _account, ...accounts } = d.accounts;
     const { [userId]: _days, ...localDays } = d.localDays;
-    return { ...d, accounts, localDays, outbox: d.outbox.filter((x) => x.userId !== userId) };
+    const joined = Object.fromEntries(Object.entries(d.joined).filter(([from, to]) => from !== userId && to !== userId));
+    return { ...d, accounts, localDays, outbox: d.outbox.filter((x) => x.userId !== userId), joined };
   });
 }
 
@@ -334,7 +428,12 @@ export function clearSyncData(): void {
 // ---------- sync.ts から 呼ぶ ----------
 
 export function markRegistered(userId: string): void {
-  updateAccount(userId, (a) => (a.registered ? a : { ...a, registered: true, register: null }));
+  updateAccount(userId, (a) => (a.registered ? a : { ...a, registered: true, register: null, ...(a.register && { name: a.register.profile.name }) }));
+}
+
+/** サーバーに ある お名前を 覚える */
+export function noteServerName(userId: string, name: string): void {
+  updateAccount(userId, (a) => (a.name === name ? a : { ...a, name }));
 }
 
 /** token：返事を もらった ときの 合言葉。待っている間に 入りなおして かわっていたら、新しい ほうには さわらない */

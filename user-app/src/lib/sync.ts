@@ -465,7 +465,7 @@ export async function loginOnServer(credentials: LoginCredentials): Promise<Serv
   const pulled = parsePulled(res.data.user);
   // 形のちがう返事は 使わない（こわれた記録を 端末に 入れない）
   if (!pulled) return { status: 'offline' };
-  adoptAccount(pulled.userId, token, mineOf(pulled.days), latestTime(pulled));
+  adoptAccount(pulled.userId, token, mineOf(pulled.days), { serverAt: latestTime(pulled), name: pulled.profile.name });
   const adopted = adoptServerUser(pulled, localSide(pulled.userId, null));
   // この端末の ゲームのほうが 進んでいれば 送る（サーバーは 進んでいるほうを 残すので、同じでも かまわない）
   trackGame(adopted);
