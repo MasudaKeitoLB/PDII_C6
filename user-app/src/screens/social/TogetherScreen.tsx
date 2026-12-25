@@ -1,9 +1,15 @@
 import type { ReactNode } from 'react';
+import communityIcon from '../../assets/icon/menu-community.svg';
+import friendsIcon from '../../assets/icon/menu-friends.svg';
+import questIcon from '../../assets/icon/menu-quest.svg';
+import thanksIcon from '../../assets/icon/menu-thanks.svg';
 import { Chevron } from '../../components/Chevron';
+import { NewsMark } from '../../components/NewsMark';
 import pressable from '../../components/pressable.module.css';
 import { Heading } from '../../components/Screen';
 import { useAppState } from '../../flow/AppState';
 import type { RouteId } from '../../flow/routes';
+import { useNews } from '../../flow/useNews';
 import { useSocial } from '../../flow/useSocial';
 import { clubNameText } from '../../lib/socialRules';
 import { newTemari, unseenThanks } from '../../lib/socialSeen';
@@ -11,8 +17,8 @@ import { playSound } from '../../lib/sound';
 import { SocialScreen } from './SocialBits';
 import s from './social.module.css';
 
-/** 入口 1つ：しるし・名前・いまの ようす。知らせることが あるときは 印と 文で 出す（色だけに たよらない） */
-function Entry({ mark, tone, label, text, news, route }: { mark: string; tone: string; label: string; text: string; news?: string; route: RouteId }) {
+/** 入口 1つ：アイコン・名前・いまの ようす。知らせることが あるときは 印と 文で 出す（色だけに たよらない） */
+function Entry({ icon, label, text, news, route }: { icon: string; label: string; text: string; news?: string; route: RouteId }) {
   const { navigate } = useAppState();
   return (
     <button
@@ -23,9 +29,11 @@ function Entry({ mark, tone, label, text, news, route }: { mark: string; tone: s
         playSound('tap');
       }}
     >
-      <span className={`${s.entryMark} ${tone}`} aria-hidden="true">
-        {mark}
-      </span>
+      <NewsMark show={news !== undefined}>
+        <span className={s.entryIcon}>
+          <img src={icon} alt="" />
+        </span>
+      </NewsMark>
       <span className={s.entryText}>
         <span className={s.entryLabel}>{label}</span>
         {news ? <span className={s.entryNews}>{news}</span> : <span className={s.entrySub}>{text}</span>}
@@ -39,6 +47,8 @@ function Entry({ mark, tone, label, text, news, route }: { mark: string; tone: s
 export function TogetherScreen() {
   const { navigate } = useAppState();
   const view = useSocial();
+  /** 季節の おだいの ごほうびを 受け取れる（下のタブの しるしと 同じ） */
+  const { together } = useNews();
   const { home, seen } = view;
   const usable = view.phase === 'ready' || view.phase === 'offline';
   const now = usable ? home : null;
@@ -46,8 +56,7 @@ export function TogetherScreen() {
   const entries: ReactNode[] = [
     <Entry
       key="friends"
-      mark="友"
-      tone={s.toneGreen}
+      icon={friendsIcon}
       label="ともだち"
       text={now && now.friends.length > 0 ? `${now.friends.length}人` : '番号を 教え合う'}
       news={now && now.incoming.length > 0 ? `申しこみが ${now.incoming.length}件` : undefined}
@@ -55,8 +64,7 @@ export function TogetherScreen() {
     />,
     <Entry
       key="club"
-      mark="歩"
-      tone={s.toneGold}
+      icon={communityIcon}
       label="いっしょに 歩く会"
       text={now?.club ? `${clubNameText(now.club.name)}・${now.club.people}人` : 'みんなで てまり作り'}
       news={now && newTemari(seen, now.club) > 0 ? 'てまりが できました' : undefined}
@@ -64,14 +72,20 @@ export function TogetherScreen() {
     />,
     <Entry
       key="thanks"
-      mark="礼"
-      tone={s.toneRed}
+      icon={thanksIcon}
       label="ありがとう"
       text="ことばを 送る・見る"
       news={fresh > 0 ? `あたらしく ${fresh}つ` : undefined}
       route="together-thanks"
     />,
-    <Entry key="quests" mark="季" tone={s.toneNavy} label="季節の おだい" text="いまの おだいを 見る" route="together-quests" />,
+    <Entry
+      key="quests"
+      icon={questIcon}
+      label="季節の おだい"
+      text="いまの おだいを 見る"
+      news={together ? 'ごほうびが あります' : undefined}
+      route="together-quests"
+    />,
   ];
   return (
     <SocialScreen view={view} title="みんな" onBack={() => navigate('home')} tab="together">

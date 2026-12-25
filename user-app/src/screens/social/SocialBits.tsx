@@ -1,18 +1,17 @@
 import { useEffect, useState, type ComponentProps, type ReactNode } from 'react';
 import crossIcon from '../../assets/icon/cross.svg';
 import checkIcon from '../../assets/icon/check.svg';
-import heroSmall from '../../assets/sprite/hero-small.svg';
 import { Button } from '../../components/Button';
 import { Chevron } from '../../components/Chevron';
 import { FieldMessage } from '../../components/FieldMessage';
 import { Hero } from '../../components/Hero';
+import { HeroBadge } from '../../components/HeroBadge';
 import pressable from '../../components/pressable.module.css';
 import { Heading, Lead, Screen } from '../../components/Screen';
 import { itemDef } from '../../data/items';
 import { useAppState } from '../../flow/AppState';
 import type { HeroPose } from '../../lib/battle';
 import { formatMonthDay, formatTime, isSameDay, addDays, now } from '../../lib/dates';
-import type { Look } from '../../lib/play';
 import { loadSocial, socialAct, type SocialAction, type SocialReply, type SocialView } from '../../lib/social';
 import type { DemoArgs } from '../../lib/socialDemo';
 import type { SocialHome, SocialLook, SocialPerson } from '../../lib/socialParse';
@@ -148,16 +147,22 @@ export function ActMessage({ children }: { children: string | null }) {
 
 // ---------- 相手 ----------
 
-/** Hero に 着がえ（look）が 入ったら、そのまま 着て 出る。まだ 受けとらない 版では 今の 絵の まま */
-const LookHero: (props: { pose: HeroPose; look?: Look }) => JSX.Element = Hero;
-
 export function DressedHero({ look, pose = 'stand' }: { look: SocialLook; pose?: HeroPose }) {
-  return <LookHero pose={pose} look={{ ...look, changedAt: null }} />;
+  return <Hero pose={pose} look={{ ...look, changedAt: null }} />;
 }
 
 /** 着ている ものの 名前（知らない ものは 出さない） */
 export function lookNames(look: SocialLook): string[] {
   return [look.hat, look.cloth, look.tool].flatMap((id) => (id ? (itemDef(id)?.name ?? []) : []));
+}
+
+/** 小さな 顔（着がえも 出る）。だれかは となりの 名前で 伝える */
+export function Face({ look }: { look: SocialLook }) {
+  return (
+    <span className={s.face} aria-hidden="true">
+      <HeroBadge look={look} size={48} face />
+    </span>
+  );
 }
 
 /** 相手の 行：押すと その人の 画面へ */
@@ -171,9 +176,7 @@ export function PersonRow({ person, note, onClick }: { person: SocialPerson; not
         playSound('tap');
       }}
     >
-      <span className={s.face} aria-hidden="true">
-        <img src={heroSmall} alt="" />
-      </span>
+      <Face look={person.look} />
       <span className={s.personText}>
         <span className={s.personName}>{person.nickname}</span>
         <span className={s.personNote}>{note ?? `レベル ${person.level}`}</span>

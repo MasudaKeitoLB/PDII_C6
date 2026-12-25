@@ -96,32 +96,18 @@
   border-radius: var(--radius-control);
   text-align: left;
 }
-.entryMark {
-  flex: none;
+/* アイコン（28×28 の ドット絵）を 1マス 3px に そろえて 大きく 出す */
+.entryIcon {
   display: grid;
   place-items: center;
-  width: 56px;
-  height: 56px;
-  padding-bottom: 2px;
-  border: var(--border-ink) solid var(--color-sumi);
+  width: 60px;
+  height: 60px;
   border-radius: 14px;
-  font-size: 29px;
-  line-height: 1;
-  font-weight: 700;
+  background: var(--color-kinari);
 }
-.toneGreen {
-  background: var(--color-green-pale);
-}
-.toneGold {
-  background: var(--color-gold);
-}
-.toneRed {
-  background: var(--color-vermilion);
-  color: var(--color-white);
-}
-.toneNavy {
-  background: var(--color-navy);
-  color: var(--color-white);
+.entryIcon img {
+  width: 42px;
+  height: 42px;
 }
 .entryText {
   flex: 1;
@@ -187,23 +173,18 @@
   border-radius: var(--radius-control);
   text-align: left;
 }
-/* 小さな すがた：56×56。空と草の上に 主人公の 上半分 */
+/* 小さな 顔：56×56。空の 前に 主人公の 胸から上 */
 .face {
-  position: relative;
   flex: none;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
   width: 56px;
   height: 56px;
   overflow: hidden;
   border: 2px solid var(--color-sumi);
   border-radius: 12px;
-  background: linear-gradient(to bottom, var(--color-sky) 0 78%, var(--color-bar) 78% 100%);
-}
-.face img {
-  position: absolute;
-  left: 5px;
-  top: 5px;
-  width: 42px;
-  height: auto;
+  background: var(--color-sky);
 }
 .personText {
   flex: 1;

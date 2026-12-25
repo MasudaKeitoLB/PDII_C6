@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import heroSmall from '../../assets/sprite/hero-small.svg';
+import communityIcon from '../../assets/icon/menu-community.svg';
 import { Button } from '../../components/Button';
 import pressable from '../../components/pressable.module.css';
 import { RowButton } from '../../components/RowButton';
@@ -12,7 +12,7 @@ import { clubNameText, thanksText } from '../../lib/socialRules';
 import { unseenThanks, type SocialSeen } from '../../lib/socialSeen';
 import { playSound } from '../../lib/sound';
 import { PersonPanel, SendThanks } from './PersonPanel';
-import { isReady, Mark, PersonRow, SocialScreen, SocialWait, thanksTime } from './SocialBits';
+import { Face, isReady, PersonRow, SocialScreen, SocialWait, thanksTime } from './SocialBits';
 import s from './social.module.css';
 
 type Step = { at: 'inbox' | 'to' } | { at: 'word'; to: SocialPerson | 'club' } | { at: 'person'; person: SocialPerson };
@@ -52,7 +52,7 @@ export function ThanksScreen() {
           <>
             {club && club.people > 1 && thanksClubLeft > 0 && (
               <div className={`${s.rows} ${s.rowsTight}`}>
-                <RowButton icon={<Mark>皆</Mark>} label={`${clubNameText(club.name)}の みんな`} onClick={() => setStep({ at: 'word', to: 'club' })} />
+                <RowButton icon={<img src={communityIcon} alt="" />} label={`${clubNameText(club.name)}の みんな`} onClick={() => setStep({ at: 'word', to: 'club' })} />
               </div>
             )}
             {friends.length > 0 && (
@@ -115,9 +115,7 @@ export function ThanksScreen() {
                   playSound('tap');
                 }}
               >
-                <span className={s.face} aria-hidden="true">
-                  <img src={heroSmall} alt="" />
-                </span>
+                <Face look={t.from.look} />
                 <span className={s.letterText}>
                   <span className={s.letterFrom}>
                     {t.from.nickname}さんから
