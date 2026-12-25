@@ -1,5 +1,7 @@
-<svg width="28" height="28" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
-<path d="M4 6H12V14H4V6ZM16 6H24V14H16V6Z" fill="#F7CDA4"/>
-<path d="M2 18H13V26H2V18ZM15 18H26V26H15V18Z" fill="#1F6E43"/>
-<path d="M4 4H12V6H4V4ZM16 4H24V6H16V4ZM4 14H12V16H4V14ZM16 14H24V16H16V14ZM2 16H13V18H2V16ZM15 16H26V18H15V16Z" fill="#1E1B18"/>
+<svg width="28" height="28" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges">
+<title>アイコン：みんな（3人）</title>
+<path d="M10 2h8v2h-8zM8 4h2v2h-2zM18 4h2v2h-2zM2 6h8v2h-8zM18 6h8v2h-8zM0 8h2v2h-2zM8 8h2v2h-2zM18 8h2v2h-2zM26 8h2v2h-2zM0 10h2v2h-2zM8 10h12v2h-12zM26 10h2v2h-2zM0 12h2v2h-2zM8 12h2v2h-2zM18 12h2v2h-2zM26 12h2v2h-2zM2 14h6v2h-6zM20 14h6v2h-6zM0 16h2v2h-2zM6 16h2v2h-2zM20 16h2v2h-2zM26 16h2v2h-2zM0 18h2v2h-2zM6 18h2v2h-2zM20 18h2v2h-2zM26 18h2v2h-2zM0 20h2v2h-2zM6 20h2v2h-2zM20 20h2v2h-2zM26 20h2v2h-2zM0 22h2v2h-2zM6 22h2v2h-2zM20 22h2v2h-2zM26 22h2v2h-2zM0 24h28v2h-28z" fill="#1E1B18"/>
+<path d="M10 12h8v2h-8zM8 14h12v2h-12zM8 16h12v2h-12zM8 18h12v2h-12zM8 20h12v2h-12zM8 22h12v2h-12z" fill="#1F6E43"/>
+<path d="M10 4h8v2h-8zM10 6h8v2h-8zM2 8h6v2h-6zM10 8h8v2h-8zM20 8h6v2h-6zM2 10h6v2h-6zM20 10h6v2h-6zM2 12h6v2h-6zM20 12h6v2h-6z" fill="#F7CDA4"/>
+<path d="M2 16h4v2h-4zM22 16h4v2h-4zM2 18h4v2h-4zM22 18h4v2h-4zM2 20h4v2h-4zM22 20h4v2h-4zM2 22h4v2h-4zM22 22h4v2h-4z" fill="#FFC53D"/>
 </svg>

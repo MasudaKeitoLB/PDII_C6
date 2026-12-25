@@ -1,0 +1,25 @@
+name: ひまわりん
+palette:
+k #1E1B18 りんかく・目
+y #FFD161 花びら
+Y #E0A020 花びらの かげ
+c #B07A45 顔
+g #3E9A63 くき・葉
+h #6CC04A 葉の ひかり
+grid:
+...kk..kk..kk...
+..kyyk.yy.kyyk..
+.kkyyykyykyyykk.
+kyyykkkkkkkkyyyk
+.kyykcccccckyYk.
+.kykccccccccYkk.
+kyykckkcckkckyyk
+kyykckkcckkckyYk
+.kykccccccccyYk.
+.kyykcccccckyYk.
+kyyyykkkkkkyyYYk
+.kkyYkyyYkyYYkk.
+kk.kk.kggk.kk.kk
+khhkkkkggkkkkhgk
+.khhhgkggkhhhgk.
+..kkkkkkkkkkkk..

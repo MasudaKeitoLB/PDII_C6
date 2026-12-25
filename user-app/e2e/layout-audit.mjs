@@ -46,6 +46,11 @@ for (const size of ['large', 'xlarge']) CASES.push([`new-${size}-home`, NEW_USER
 CASES.push(['sample-walk-result', SAMPLE + `s.recordSteps('s-yamada', 2345);`, 'adventure-result']);
 CASES.push(['sample-level-up', SAMPLE + `s.recordSteps('s-yamada', 2345);`, 'level-up']);
 CASES.push(['new-walk-result', NEW_USER + `s.recordSteps(s.getStore().sessionUserId, 1600);`, 'adventure-result']);
+// 使い方・季節の おだい・図鑑・称号（S-01・S-02・S-16・S-17）
+for (const r of ['tutorial', 'together-quests', 'treasure-zukan', 'records-titles']) {
+  CASES.push([`new-${r}`, NEW_USER, r]);
+  for (const size of ['normal', 'large', 'xlarge']) CASES.push([`sample-${size}-${r}`, SAMPLE + SIZE(size), r]);
+}
 for (const r of ['admin-login', 'admin-pc-login']) CASES.push([`guest-${r}`, `s.resetAll(); s.setAdminSession(null);`, r]);
 for (const r of ['admin-list', 'admin-user']) CASES.push([`cm-${r}`, SAMPLE + ADMIN('cm-sato-0412'), r]);
 for (const r of ['admin-pc-list', 'admin-pc-user']) CASES.push([`staff-${r}`, SAMPLE + ADMIN('temari-tamura01'), r]);

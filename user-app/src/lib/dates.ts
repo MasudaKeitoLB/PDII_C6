@@ -52,6 +52,8 @@ export function isSameDay(a: Date, b: Date): boolean {
 export function formatReceived(last: Date, today: Date): string {
   if (isSameDay(last, today)) return formatTime(last);
   const days = Math.round((startOfDay(today).getTime() - startOfDay(last).getTime()) / 86_400_000);
+  // サーバーの時刻が 端末の 日付より 先のとき（端末の時計の おくれ）。0時の 前後は 数分の ずれで 起きるので、今日と 同じに 出す
+  if (days <= 0) return formatTime(last);
   if (days === 1) return `昨日 ${formatTime(last)}`;
   return `${days}日前`;
 }

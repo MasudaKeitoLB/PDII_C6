@@ -132,9 +132,11 @@ function restoreDraft(): RegistrationDraft {
   };
 }
 
-function routeFromHash(fallback: RouteId): RouteId {
+/** いま開いている画面。URL に # が ないとき（ホーム画面の アイコンから 開いた直後 など）は、ログインしていれば ホーム */
+function currentRoute(): RouteId {
   const id = window.location.hash.replace(/^#/, '');
-  return isRouteId(id) ? id : fallback;
+  if (isRouteId(id)) return id;
+  return getStore().sessionUserId ? 'home' : 'start';
 }
 
 export function AppStateProvider({ children }: { children: ReactNode }) {
@@ -142,7 +144,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const localAdmin = useStore((s) => findAdmin(s.adminSessionId));
   const serverAdmin = useServerAdmin();
   const admin = serverConfig.status === 'on' ? serverAdmin : localAdmin;
-  const [route, setRoute] = useState<RouteId>(() => routeFromHash(getStore().sessionUserId ? 'home' : 'start'));
+  const [route, setRoute] = useState<RouteId>(currentRoute);
   const [registration, setRegistration] = useState<RegistrationDraft>(restoreDraft);
   const [loginDraft, setLoginDraft] = useState<LoginDraft>(EMPTY_LOGIN);
   const [useLoginLetter, setUseLoginLetterState] = useState<boolean>(() => readJson<unknown>(LETTER_SETTING_KEY, true) !== false);
@@ -177,7 +179,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    const onHashChange = () => setRoute(routeFromHash('start'));
+    const onHashChange = () => setRoute(currentRoute());
     window.addEventListener('hashchange', onHashChange);
     // 日がかわったら サンプルの利用者を 作りなおす
     let today = dayKey(now());
@@ -264,7 +266,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   /** 立ち止まって開くと、歩いた分の冒険の成果が見られる（M-07）。管理者画面などを見ているときは 画面を かえない */
   const showResultIfAny = useCallback(() => {
     const current = findUser(getStore().sessionUserId);
-    const onApp = routeInfo(routeFromHash('start')).group === 'app';
+    const onApp = routeInfo(currentRoute()).group === 'app';
     if (current?.game.pending && onApp) navigate('adventure-result');
   }, [navigate]);
 
