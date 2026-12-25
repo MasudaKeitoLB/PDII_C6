@@ -7,6 +7,7 @@ import { GameWindow } from '../../components/GameWindow';
 import { Heading, Lead, Note, Screen } from '../../components/Screen';
 import { TextField } from '../../components/TextField';
 import { useAppState, useStep } from '../../flow/AppState';
+import { NICKNAME_MAX_LENGTH } from '../../lib/limits';
 import s from '../screens.module.css';
 
 /** U-03 登録③ 呼び名：呼び名を 主人公の名前にして 愛着をもってもらう（提案） */
@@ -47,7 +48,7 @@ export function NicknameScreen() {
           label="呼び名"
           value={registration.nickname}
           placeholder="例：はなこ"
-          maxLength={8}
+          maxLength={NICKNAME_MAX_LENGTH}
           autoComplete="nickname"
           error={error}
           onChange={(value) => {

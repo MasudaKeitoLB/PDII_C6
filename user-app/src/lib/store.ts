@@ -3,6 +3,7 @@
 // 試作ではブラウザの中に保存する。本実装では この関数をサーバーのAPIに置きかえる。
 
 import { useSyncExternalStore } from 'react';
+import { clearServerAdminSession } from './adminServer.ts';
 import { dayKey, now as currentTime } from './dates.ts';
 import { clearPending, isGameRecord, newGame, normalizeGame, startLap, walk } from './game.ts';
 import { newUuid } from './ids.ts';
@@ -11,6 +12,7 @@ import { playOf, type PlayState } from './play.ts';
 import { fnv1a } from './random.ts';
 import { normalizeName } from './names.ts';
 import { buildSampleUsers, gameSeed, SAMPLE_CARE_MANAGER_ID, SAMPLE_FACILITY_ID, sampleHistory } from './sampleData.ts';
+import { SAMPLES_ENABLED, withoutSamples } from './samplePolicy.ts';
 import { serverConfig } from './serverConfig.ts';
 import { readJson, removeKey, writeJson } from './storage.ts';
 import { userFromPulled, type PulledUser } from './syncMerge.ts';
@@ -141,6 +143,11 @@ export function findUser(id: string | null | undefined): AppUser | null {
 
 /** サンプルの利用者を 今日の日付で用意する（日がかわったら 作りなおす。新しく登録した人は そのまま） */
 export function ensureSampleData(at: Date = currentTime()): void {
+  // 公開用で サーバーに つながるときは 作らず、前の版が 残した分も 除く（L-02）
+  if (!SAMPLES_ENABLED) {
+    if (state.users.some((u) => u.sample)) commit(withoutSamples(state));
+    return;
+  }
   const today = dayKey(at);
   if (state.sampleDay === today && state.users.some((u) => u.sample)) return;
   // この端末でログインしているサンプルの人は 歩いた記録や変更を 消さないよう そのまま残す
@@ -351,5 +358,6 @@ export function resetAll(at: Date = currentTime()): void {
   removeKey(OLD_USERS_KEY);
   removeKey(OLD_SESSION_KEY);
   clearSyncData();
-  commit({ version: 2, users: buildSampleUsers(at), sessionUserId: null, adminSessionId: null, sampleDay: dayKey(at) });
+  clearServerAdminSession();
+  commit({ version: 2, users: SAMPLES_ENABLED ? buildSampleUsers(at) : [], sessionUserId: null, adminSessionId: null, sampleDay: dayKey(at) });
 }

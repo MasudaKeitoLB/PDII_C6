@@ -10,7 +10,9 @@ import { readJson, writeJson } from '../lib/storage';
 import { ensureSampleData, findUser, getStore, recordSteps, setAdminSession, useStore } from '../lib/store';
 import { sendOnHide } from '../lib/sync';
 import type { AdminAccount, AppUser, Birthday, Gender, ShareConsent } from '../lib/types';
+import { LOCK_SNOOZE_MS, lockSnoozed } from '../lib/walkLock';
 import { isRouteId, loginSteps, registerSteps, routeInfo, type RouteId } from './routes';
+import { useScreenWakeLock } from './useScreenWakeLock';
 import { useStepSensor } from './useStepSensor';
 
 /** 登録の途中の入力。途中で閉じても 続きから入力できるよう 端末に残す */
@@ -89,6 +91,8 @@ interface AppState {
   /** デモ用：歩きはじめる（0.5秒ごとに 歩数を ふやす） */
   startWalking: () => void;
   stopWalking: () => void;
+  /** 歩いていないのに 出た 歩きスマホ防止を 外す（3秒 押しつづけたとき。1分たったら もとに もどる） */
+  overrideWalkingLock: () => void;
   /** デモ用：まとめて歩いて 止まったことにして、冒険の成果を出す */
   walkDemoSteps: (steps: number) => void;
   /** 体の動きで 歩数を数えられるか（M-03） */
@@ -163,6 +167,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const unlockTimer = useRef<number | null>(null);
   const stopTimer = useRef<number | null>(null);
   const flushTimer = useRef<number | null>(null);
+  /** この時刻（ミリ秒）まで 歩きスマホ防止を 出さない（乗り物の 揺れで 出たのを 外したあと） */
+  const lockSnoozedUntil = useRef(0);
   /** 数えたが まだ記録していない歩数 */
   const pendingSteps = useRef<{ userId: string | null; steps: number }>({ userId: null, steps: 0 });
   const [motionAccess, setMotionAccess] = useState<MotionAccess>('checking');
@@ -276,6 +282,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     flushSteps();
     clearWalkTimers();
     walkSource.current = 'demo';
+    lockSnoozedUntil.current = 0;
     setWalk('walking');
     // デモでは 0.5秒ごとに歩数をふやす（スマホでは 体の動きで数える）
     walkingUserId.current = id;
@@ -294,6 +301,18 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     }, UNLOCK_DELAY_MS);
   }, [showResultIfAny]);
 
+  /**
+   * 乗り物の 揺れなどで 歩いていないのに 出たロックを 外す。まだ 記録していない 分は 歩いた分では ないので 捨てる。
+   * 使っている 途中なので 冒険の成果へは 動かさない
+   */
+  const overrideWalkingLock = useCallback(() => {
+    clearWalkTimers();
+    pendingSteps.current = { userId: null, steps: 0 };
+    walkSource.current = null;
+    lockSnoozedUntil.current = Date.now() + LOCK_SNOOZE_MS;
+    setWalk('idle');
+  }, []);
+
   const walkDemoSteps = useCallback(
     (steps: number) => {
       const id = getStore().sessionUserId;
@@ -304,9 +323,16 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     [navigate],
   );
 
+  // 歩いている間に 画面が 消えると 歩数を 数えられないので、数えられる間は 画面を 消さない（10分 動きが なければ やめる）
+  const userId = user?.id ?? null;
+  const noteMove = useScreenWakeLock(
+    userId !== null && pageVisible && routeInfo(route).group === 'app' && (motionAccess === 'granted' || walk !== 'idle'),
+  );
+
   /** 体の動きで 歩数が ふえたとき：歩いている状態にし、まとめて記録し、止まったら ロックを外す（M-03・M-11） */
   const onSensorSteps = useCallback(
     (steps: number) => {
+      noteMove();
       // 確認パネルのボタンで歩いている間（止まって 使えるようになるまでの間も）は、二重に数えないよう 体の動きの分を捨てる。
       // デモ（PC で確認する）ための動きなので、スマホで ボタンと体の動きを 同時に使うことは 考えない
       if (walkSource.current === 'demo') return;
@@ -316,7 +342,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       pendingSteps.current = { userId: id, steps: pendingSteps.current.steps + steps };
       // 歩いている途中で ほかの人に かわったときも、いまの人の歩行として つづける
       walkingUserId.current = id;
-      if (walkRef.current !== 'walking') {
+      // ロックを 外して 1分の間は、数えるだけで ロックは 出さない
+      if (walkRef.current !== 'walking' && !lockSnoozed(lockSnoozedUntil.current, Date.now())) {
         if (unlockTimer.current !== null) window.clearTimeout(unlockTimer.current);
         unlockTimer.current = null;
         walkSource.current = 'sensor';
@@ -326,10 +353,16 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       if (stopTimer.current !== null) window.clearTimeout(stopTimer.current);
       stopTimer.current = window.setTimeout(() => {
         stopTimer.current = null;
-        stopWalking();
+        if (walkRef.current === 'walking') {
+          stopWalking();
+          return;
+        }
+        // ロックを 出さずに 数えていた分：使っている 途中の 画面は かえずに 記録だけ する
+        flushSteps();
+        clearWalkTimers();
       }, STOP_AFTER_MS);
     },
-    [stopWalking],
+    [stopWalking, noteMove],
   );
 
   /** 調べた結果を 入れる（あとから始めた 調べが 先に終わっていたら 捨てる） */
@@ -400,7 +433,6 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   }, [showResultIfAny, recheckQuietly]);
 
   // ログアウトしたときや ほかの人に かわったときは 歩いている状態を やめる（前の人の歩数は 前の人に入れる）
-  const userId = user?.id ?? null;
   useEffect(() => {
     if (walk !== 'idle' && userId !== walkingUserId.current) {
       flushSteps();
@@ -410,6 +442,11 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       setWalk('idle');
     }
   }, [userId, walk]);
+
+  // ロックを 外した 1分は 外した人だけの もの
+  useEffect(() => {
+    lockSnoozedUntil.current = 0;
+  }, [userId]);
 
   // 数えるのは ログインしている間だけ。歩数を確かめる画面（チーム用）は 自分で数えるので ここでは数えない
   useStepSensor(motionAccess === 'granted' && userId !== null && pageVisible && routeInfo(route).group !== 'check', onSensorSteps, {
@@ -443,6 +480,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       walk,
       startWalking,
       stopWalking,
+      overrideWalkingLock,
       walkDemoSteps,
       motionAccess,
       allowMotion,
@@ -453,7 +491,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       registerOrder: registerSteps(useLoginLetter),
       loginOrder: loginSteps(useLoginLetter),
     }),
-    [route, navigate, registration, updateRegistration, resetRegistration, loginDraft, updateLogin, resetLogin, user, admin, logoutAdmin, adminUserId, setAdminUserId, walk, startWalking, stopWalking, walkDemoSteps, motionAccess, allowMotion, motionSignal, recheckMotion, useLoginLetter, setUseLoginLetter],
+    [route, navigate, registration, updateRegistration, resetRegistration, loginDraft, updateLogin, resetLogin, user, admin, logoutAdmin, adminUserId, setAdminUserId, walk, startWalking, stopWalking, overrideWalkingLock, walkDemoSteps, motionAccess, allowMotion, motionSignal, recheckMotion, useLoginLetter, setUseLoginLetter],
   );
 
   return <AppStateContext.Provider value={value}>{children}</AppStateContext.Provider>;

@@ -71,19 +71,13 @@ export function gameSeed(id: string): number {
   return id === 's-yamada' ? YAMADA_SEED : fnv1a(id);
 }
 
-/** 決まった乱数（毎回同じ数が出る） */
+/** 決まった乱数（毎回同じ数が出る）。random.ts の mulberry32 に かえると サンプルの 歩数が ぜんぶ かわるので、これだけは のこす */
 function seeded(seed: number) {
   let s = seed >>> 0;
   return () => {
     s = (s * 1664525 + 1013904223) >>> 0;
     return s / 0x1_0000_0000;
   };
-}
-
-function hash(text: string): number {
-  let h = 2166136261;
-  for (const ch of text) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
-  return h >>> 0;
 }
 
 function atTime(day: Date, time: string): Date {
@@ -100,7 +94,7 @@ export function buildSampleUsers(now: Date): AppUser[] {
     if (spec.id === 's-yamada') {
       days30.forEach((d, i) => (days[dayKey(d)] = YAMADA_30_DAYS[i]));
     } else {
-      const rand = seeded(hash(spec.id));
+      const rand = seeded(fnv1a(spec.id));
       days30.slice(0, -1).forEach((d) => {
         const ratio = 0.45 + rand() * 0.75;
         days[dayKey(d)] = Math.round((spec.goal * ratio) / 10) * 10;
@@ -148,7 +142,7 @@ export function buildSampleUsers(now: Date): AppUser[] {
 
 /** デモ用：新しく登録した人にも 30日分の記録を入れて、グラフを見られるようにする */
 export function sampleHistory(goal: number, seedText: string, now: Date): Record<string, number> {
-  const rand = seeded(hash(seedText));
+  const rand = seeded(fnv1a(seedText));
   const days: Record<string, number> = {};
   lastDays(startOfDay(now), 30)
     .slice(0, -1)

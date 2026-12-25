@@ -1940,6 +1940,340 @@ await test('79 使い方・おだい・図鑑・称号：短い スマホでも 
       assert(box.y + box.height <= 553, `${i + 1}枚め：「つぎへ」が 画面の 外`);
       await nextButton.click();
     }
+});
+
+// ---- 画面を 消さない・歩いていないのに 出たロックを 外す（M-07）----
+console.log('画面を 消さない・ロックの 逃げ道');
+
+/** 止めるまで ずっと 揺れつづける（乗り物の 中） */
+const shakeOn = (target) =>
+  target.evaluate(() => {
+    const startedAt = performance.now();
+    window.__shake = setInterval(() => {
+      const sec = (performance.now() - startedAt) / 1000;
+      const y = 9.8 + 3 * Math.sin(2 * Math.PI * 1.8 * sec);
+      window.dispatchEvent(new DeviceMotionEvent('devicemotion', { accelerationIncludingGravity: { x: 0, y, z: 0 }, interval: 16 }));
+    }, 16);
+  });
+const shakeOff = (target) => target.evaluate(() => clearInterval(window.__shake));
+/** スマホの大きさの ページを 開き、山田さんの ホームにする */
+const openHomePhone = async (init, options = {}) => {
+  const phone = await browser.newPage({ viewport: { width: 390, height: 664 }, ...options });
+  phone.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
+  phone.on('console', (m) => {
+    if (m.type() === 'error' || m.type() === 'warning') problems.push(`console.${m.type()}: ${m.text()}`);
+  });
+  phone.setDefaultTimeout(TIMEOUT);
+  await blockFonts(phone);
+  if (init) await phone.addInitScript(init);
+  await phone.goto(BASE);
+  await phone.evaluate(async () => {
+    const s = await import('/src/lib/store.ts');
+    s.resetAll();
+    s.loginAs('s-yamada');
+    location.hash = 'home';
+  });
+  await phone.getByLabel('今日の歩数').waitFor({ state: 'visible' });
+  return phone;
+};
+
+await test('101 利用者の画面では 画面を 消さないよう たのみ、裏に 回る・ほかの画面・ログアウトで 返す。ことわられても 動く', async () => {
+  const phone = await openHomePhone(() => {
+    window.__wake = { held: 0, asked: 0, reject: false };
+    Object.defineProperty(navigator, 'wakeLock', {
+      configurable: true,
+      value: {
+        request: async () => {
+          window.__wake.asked += 1;
+          if (window.__wake.reject) throw new DOMException('no', 'NotAllowedError');
+          window.__wake.held += 1;
+          const s = { released: false, release: async () => void (s.released || ((s.released = true), (window.__wake.held -= 1))) };
+          return s;
+        },
+      },
+    });
+  });
+  try {
+    const held = (n, when) =>
+      phone.waitForFunction((x) => window.__wake.held === x, n, { timeout: 2000 }).catch(() => {
+        throw new Error(`${when}：たのんでいる数が ${n} に ならない`);
+      });
+    const setHidden = (h) =>
+      phone.evaluate((hide) => {
+        if (hide) Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+        else delete document.visibilityState;
+        document.dispatchEvent(new Event('visibilitychange'));
+      }, h);
+    await held(1, 'ホーム');
+    await phone.evaluate(() => (location.hash = 'me'));
+    await held(1, 'わたし');
+    await setHidden(true);
+    await held(0, '裏に 回った');
+    await setHidden(false);
+    await held(1, 'もどった');
+    await phone.evaluate(() => (location.hash = 'admin-login'));
+    await held(0, '管理者の画面');
+    await phone.evaluate(() => (location.hash = 'home'));
+    await held(1, 'ホームに もどった');
+    await phone.evaluate(async () => (await import('/src/lib/store.ts')).logoutAppUser());
+    await held(0, 'ログアウト');
+    // ことわられる（電池の節約中 など）
+    await phone.evaluate(async () => {
+      window.__wake.reject = true;
+      (await import('/src/lib/store.ts')).loginAs('s-yamada');
+    });
+    await phone.waitForFunction((n) => window.__wake.asked > n, 3);
+    await phone.getByLabel('今日の歩数').waitFor({ state: 'visible' });
+  } finally {
+    await phone.close();
+  }
+});
+
+await test('102 歩きスマホ防止：1回 押す・途中で はなす では 外れず、3秒 押しつづけると 外れて 1分は 出ない。1分たつと もどる', async () => {
+  const phone = await openHomePhone();
+  try {
+    const lock = phone.getByRole('dialog', { name: '歩きスマホ防止' });
+    const hold = lock.getByRole('button', { name: /歩いていないのに 出たとき/ });
+    await shakeOn(phone);
+    await lock.waitFor({ state: 'visible' });
+    const box = await hold.boundingBox();
+    assert(box.height >= 56, `ボタンの 高さが ${box.height}px`);
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    await phone.mouse.click(x, y);
+    await phone.waitForTimeout(3300);
+    assert(await lock.isVisible(), '1回 押しただけで 外れた');
+    await phone.mouse.move(x, y);
+    await phone.mouse.down();
+    await visible(lock.getByText('そのまま 押しつづけてください'), '押している間の 文');
+    await visible(lock.locator('small', { hasText: 'あと 1秒' }), '残りの 秒');
+    await phone.mouse.up();
+    await phone.waitForTimeout(1500);
+    assert(await lock.isVisible(), '途中で はなしたのに 外れた');
+    // 押しつづける。揺れて 指が ボタンの外へ 少し ずれても つづく
+    await phone.mouse.down();
+    await phone.waitForTimeout(600);
+    await phone.mouse.move(x + 30, box.y - 30, { steps: 4 });
+    await lock.waitFor({ state: 'detached', timeout: 4000 });
+    await phone.mouse.up();
+    await phone.waitForTimeout(300);
+    assert((await phone.evaluate(() => location.hash)) === '#home', '外れたとき 画面が かわった');
+    // 揺れが つづいても 出ない。下のタブが 使える
+    const steps = () => phone.evaluate(async () => {
+      const s = await import('/src/lib/store.ts');
+      const d = await import('/src/lib/dates.ts');
+      return s.findUser('s-yamada').days[d.dayKey(d.now())];
+    });
+    const before = await steps();
+    await phone.waitForTimeout(3000);
+    assert((await lock.count()) === 0, '1分 たたないのに また 出た');
+    assert((await steps()) > before, '外している間の 歩数が 数えられていない');
+    await phone.getByRole('button', { name: 'わたし' }).click();
+    await phone.waitForFunction(() => location.hash === '#me');
+    // 1分 たった ことにする
+    await phone.evaluate(() => {
+      const real = Date.now.bind(Date);
+      Date.now = () => real() + 61_000;
+    });
+    await lock.waitFor({ state: 'visible', timeout: 4000 });
+  } finally {
+    await shakeOff(phone);
+    await phone.close();
+  }
+});
+
+await test('103 歩きスマホ防止を 外す：キーボードの 長押し・読み上げの「押した」でも 外せる。大きく はなれると やめる。動きをへらす でも 進み具合が 出る', async () => {
+  const phone = await openHomePhone(undefined, { reducedMotion: 'reduce' });
+  try {
+    const lock = phone.getByRole('dialog', { name: '歩きスマホ防止' });
+    const hold = lock.getByRole('button');
+    await shakeOn(phone);
+    await lock.waitFor({ state: 'visible' });
+    await phone.keyboard.press('Tab');
+    assert(await hold.evaluate((e) => e === document.activeElement), 'Tab で ボタンに 移らない');
+    const box = await hold.boundingBox();
+    // 大きく はなれる
+    await phone.mouse.move(box.x + 50, box.y + 20);
+    await phone.mouse.down();
+    await visible(lock.locator('[data-holding="press"]'), '押している 形');
+    await phone.mouse.move(box.x + 50, box.y - 200, { steps: 4 });
+    await phone.waitForTimeout(3300);
+    assert(await lock.isVisible(), '大きく はなれたのに 外れた');
+    await phone.mouse.up();
+    // キーボード：短く 押しても 外れない
+    await phone.keyboard.press('Enter');
+    await phone.waitForTimeout(3300);
+    assert(await lock.isVisible(), 'Enter を 1回 押しただけで 外れた');
+    await phone.keyboard.down('Space');
+    const seen = [];
+    for (let i = 0; i < 5; i++) {
+      seen.push(await phone.evaluate(() => document.querySelector('[data-holding] > span')?.style.transform ?? ''));
+      await phone.waitForTimeout(500);
+    }
+    assert(new Set(seen.filter(Boolean)).size === 3, `動きをへらす ときの 進み具合が ${JSON.stringify(seen)}`);
+    await lock.waitFor({ state: 'detached', timeout: 3000 });
+    await phone.keyboard.up('Space');
+    // 読み上げの「押した」（detail が 0 の click）
+    await phone.evaluate(() => {
+      const real = Date.now.bind(Date);
+      Date.now = () => real() + 61_000;
+    });
+    await lock.waitFor({ state: 'visible', timeout: 4000 });
+    await hold.evaluate((e) => e.click());
+    await visible(lock.getByText('そのまま お待ちください'), '待っている間の 文');
+    await phone.waitForTimeout(1000);
+    assert(await lock.isVisible(), '3秒 待たずに 外れた');
+    await lock.waitFor({ state: 'detached', timeout: 4000 });
+  } finally {
+    await shakeOff(phone);
+    await phone.close();
+  }
+});
+
+// ---- 重ねて出す 窓と キーボード・こわれた 記録（L-04）----
+console.log('重ねて出す 窓・こわれた 記録');
+
+const insideDialog = () => page.evaluate(() => Boolean(document.activeElement?.closest('[role="dialog"]')));
+
+await test('104 誕生日の 一覧：Tab・Shift+Tab で 後ろの画面に 出ない。Escape で 閉じると 開いた ボタンに もどる', async () => {
+  await reset();
+  await go('register-birthday');
+  for (const part of ['year', 'month', 'day']) {
+    const opener = page.locator(`[id$="-${part}"]`);
+    await opener.click();
+    const sheet = page.getByRole('dialog', { name: /選んでください/ });
+    await sheet.waitFor({ state: 'visible' });
+    // 閉じる から うしろへ もどると さいごの 選ぶ もの、そこから 進むと 閉じる
+    await sheet.getByRole('button', { name: '閉じる' }).focus();
+    await page.keyboard.press('Shift+Tab');
+    assert(await sheet.getByRole('radio').last().evaluate((e) => e === document.activeElement), `${part}：Shift+Tab で さいごに 回らない`);
+    await page.keyboard.press('Tab');
+    assert(await sheet.getByRole('button', { name: '閉じる' }).evaluate((e) => e === document.activeElement), `${part}：Tab で はじめに 回らない`);
+    // 窓の外に 位置が 出てしまっても、次の Tab で もどる
+    await page.evaluate(() => document.activeElement.blur());
+    await page.keyboard.press('Tab');
+    assert(await insideDialog(), `${part}：Tab で 後ろの 画面に 出た`);
+    await page.keyboard.press('Escape');
+    await sheet.waitFor({ state: 'detached' });
+    await page.waitForFunction((p) => document.activeElement?.id.endsWith(`-${p}`), part);
+  }
+});
+
+await test('105 確認の窓：押せない ボタンが あっても、押せる ものだけを Tab が 回る。歩いている間は 上の ロックに 移れる', async () => {
+  await reset();
+  await enterSample();
+  await go('me-share-stop');
+  const box = dialog('見せるのをやめる確認');
+  await box.waitFor({ state: 'visible' });
+  const buttons = box.getByRole('button');
+  const last = (await buttons.count()) - 1;
+  assert(last >= 1, 'ボタンが 2つ ない');
+  await buttons.nth(last).evaluate((e) => (e.disabled = true));
+  await buttons.nth(last - 1).focus();
+  await page.keyboard.press('Tab');
+  assert(await insideDialog(), '押せない ボタンの 前から 外へ 出た');
+  await buttons.nth(last).evaluate((e) => (e.disabled = false));
+  await walkMotion(6);
+  await dialog('歩きスマホ防止').waitFor({ state: 'visible' });
+  // ロックの 下に ある 窓は、Tab も Escape も 受けとらない
+  await page.locator('[role="dialog"][aria-label="歩きスマホ防止"] button').focus();
+  await page.evaluate(() => window.addEventListener('keydown', (e) => (window.__tabTaken = e.defaultPrevented), { once: true }));
+  await page.keyboard.press('Tab');
+  assert((await page.evaluate(() => window.__tabTaken)) === false, 'ロックの 下の 窓が Tab を 取っている');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(100);
+  assert((await page.locator('[aria-label="見せるのをやめる確認"]').count()) === 1, 'ロックの 下の 窓が 閉じた');
+  await dialog('歩きスマホ防止').waitFor({ state: 'detached', timeout: 10000 });
+});
+
+await test('106 歩数の精度の 記録に こわれた 行が 混じっていても、画面が 開き、正しい 行だけ 出る', async () => {
+  await reset();
+  await page.evaluate(() => {
+    const ok = { at: '2026-11-06T01:00:00.000Z', carry: 'pocket', actual: 100, counts: { A: 102, B: 100, C: 90 } };
+    localStorage.setItem('hoho.check.stepTrials', JSON.stringify([null, {}, { at: 'x', carry: 'hand', actual: 5 }, ok]));
+  });
+  await go('check-steps');
+  await visible(page.getByRole('cell', { name: 'ポケット' }), '正しい 行');
+  assert((await page.locator('tbody tr').count()) === 1, 'こわれた 行が 出ている');
+  await btn('記録を消す').click();
+});
+
+await test('107 40文字の お名前が、登録・変更・ログインの どこでも 途中で 切れない（L-02）', async () => {
+  const long = 'アレクサンドラ・マリア・フェルナンデス 山田 花子 エリザベス・ローズ・スミス';
+  assert(long.length > 20 && long.length <= 40, `見本が ${long.length}文字`);
+  const typed = async (id, route) => {
+    await go(route);
+    const field = page.locator(`#${id}`);
+    await field.fill('');
+    await field.pressSequentially(long);
+    return field.inputValue();
+  };
+  await reset();
+  assert((await typed('register-name', 'register-name')) === long, '登録で 切れた');
+  assert((await typed('login-name', 'login-name')) === long, 'ログインで 切れた');
+  await enterSample();
+  assert((await typed('me-name', 'me-profile-name')) === long, '変更で 切れた');
+  await btn('このお名前にする').click();
+  await waitHash('me-profile');
+  await visible(page.getByText(long), '長い お名前の 行');
+});
+
+await test('108 とても大きい 文字 × 小さな スマホ（360×640）でも、字が 画面や 行から はみ出さず、行の 中に おさまる（M-06）', async () => {
+  const phone = await openHomePhone(undefined, { viewport: { width: 360, height: 640 } });
+  try {
+    await phone.evaluate(async () => {
+      const s = await import('/src/lib/store.ts');
+      s.updateProfile('s-yamada', { name: 'アレクサンドラ・マリア・フェルナンデス 山田花子', nickname: 'おじいちゃんのはなこ' });
+      s.setTextSize('s-yamada', 'xlarge');
+      s.recordSteps('s-yamada', 24680);
+    });
+    const bad = [];
+    for (const hash of ['home', 'records', 'records-month', 'me', 'me-goal', 'me-share', 'me-profile', 'me-profile-height']) {
+      await phone.evaluate((h) => (location.hash = h), hash);
+      await phone.waitForTimeout(250);
+      bad.push(
+        ...(await phone.evaluate((h) => {
+          const out = [];
+          const walker = document.createTreeWalker(document.querySelector('[data-screen]'), NodeFilter.SHOW_TEXT);
+          while (walker.nextNode()) {
+            const n = walker.currentNode;
+            const e = n.parentElement;
+            if (!n.data.trim() || e.closest('[aria-hidden="true"], .visually-hidden, svg')) continue;
+            const range = document.createRange();
+            range.selectNodeContents(n);
+            const box = e.closest('button')?.getBoundingClientRect() ?? { left: 0, right: innerWidth };
+            for (const r of range.getClientRects()) {
+              if (r.width > 1 && (r.left < box.left - 1 || r.right > box.right + 1)) out.push(`${h}：${n.data.trim().slice(0, 12)}`);
+            }
+          }
+          return out;
+        }, hash)),
+      );
+    }
+    assert(bad.length === 0, `はみ出し ${bad.slice(0, 4).join(' / ')}`);
+  } finally {
+    await phone.close();
+  }
+});
+
+await test('109 ログアウトしても、はじめの画面・ログインの画面は さいごに 使った 文字の大きさの まま（M-06）', async () => {
+  const phone = await openHomePhone();
+  const size = () => phone.evaluate(() => document.documentElement.dataset.textSize ?? 'normal');
+  try {
+    await phone.evaluate(async () => (await import('/src/lib/store.ts')).setTextSize('s-yamada', 'xlarge'));
+    await phone.waitForFunction(() => document.documentElement.dataset.textSize === 'xlarge');
+    for (const hash of ['login-name', 'register-name']) {
+      await phone.evaluate(async (h) => {
+        (await import('/src/lib/store.ts')).logoutAppUser();
+        location.hash = h;
+      }, hash);
+      await phone.waitForTimeout(250);
+      assert((await size()) === 'xlarge', `${hash} の 文字が ${await size()}`);
+    }
+    // 管理者の 画面は いつも ふつう
+    await phone.evaluate(() => (location.hash = 'admin-login'));
+    await phone.waitForTimeout(250);
+    assert((await size()) === 'normal', '管理者の 画面まで 大きい');
   } finally {
     await phone.close();
   }

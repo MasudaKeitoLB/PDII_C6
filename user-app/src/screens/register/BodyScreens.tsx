@@ -3,6 +3,7 @@ import { NumberStepper } from '../../components/NumberStepper';
 import { Heading, Lead, Note, Screen } from '../../components/Screen';
 import { useAppState, useStep } from '../../flow/AppState';
 import { DEFAULT_HEIGHT_CM, DEFAULT_WEIGHT_KG } from '../../lib/bodyDefaults';
+import { HEIGHT_MAX_CM, HEIGHT_MIN_CM, WEIGHT_MAX_KG, WEIGHT_MIN_KG } from '../../lib/limits';
 import s from '../screens.module.css';
 
 /** U-05 登録⑤ 身長 */
@@ -45,8 +46,8 @@ export function HeightScreen() {
           label="身長"
           value={value}
           unit="cm"
-          min={100}
-          max={220}
+          min={HEIGHT_MIN_CM}
+          max={HEIGHT_MAX_CM}
           onChange={(heightCm) => updateRegistration({ heightCm })}
         />
       </div>
@@ -98,8 +99,8 @@ export function WeightScreen() {
           label="体重"
           value={value}
           unit="kg"
-          min={25}
-          max={150}
+          min={WEIGHT_MIN_KG}
+          max={WEIGHT_MAX_KG}
           onChange={(weightKg) => updateRegistration({ weightKg })}
         />
       </div>

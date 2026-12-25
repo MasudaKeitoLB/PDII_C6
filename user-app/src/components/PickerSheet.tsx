@@ -1,5 +1,6 @@
-import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
+import { useRef, type CSSProperties, type ReactNode } from 'react';
 import { BackButton } from './BackButton';
+import { useModalFocus } from './useModalFocus';
 import pressable from './pressable.module.css';
 import styles from './PickerSheet.module.css';
 
@@ -37,28 +38,21 @@ export function PickerSheet<T extends string | number>({
   onSelect,
   onClose,
 }: PickerSheetProps<T>) {
+  const sheetRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
+  useModalFocus(sheetRef, onClose, () => {
     const list = listRef.current;
     const target = selected ?? initialFocus;
     const el = list?.querySelector<HTMLButtonElement>(`[data-value="${String(target)}"]`);
-    if (list && el) {
-      // 一覧の中だけを動かして 選んでいる行をまん中に出す（scrollIntoView は外側のページまで動かすことがある）
-      list.scrollTop = Math.max(0, el.offsetTop - list.offsetTop - (list.clientHeight - el.offsetHeight) / 2);
-      el.focus({ preventScroll: true });
-    }
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-    // 開いたときに1回だけ
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    if (!list || !el) return null;
+    // 一覧の中だけを動かして 選んでいる行をまん中に出す（scrollIntoView は外側のページまで動かすことがある）
+    list.scrollTop = Math.max(0, el.offsetTop - list.offsetTop - (list.clientHeight - el.offsetHeight) / 2);
+    return el;
+  });
 
   return (
-    <div className={styles.sheet} role="dialog" aria-modal="true" aria-label={label}>
+    <div ref={sheetRef} className={styles.sheet} role="dialog" aria-modal="true" aria-label={label}>
       <div className={styles.header}>
         <BackButton label="閉じる" onClick={onClose} />
       </div>

@@ -4,7 +4,7 @@
   align-items: flex-start;
   margin-top: 14px;
   font-size: var(--fs-note);
-  line-height: 27px;
+  line-height: 1.5;
   font-weight: 700;
   color: var(--color-vermilion);
 }

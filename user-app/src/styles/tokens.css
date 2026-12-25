@@ -54,6 +54,13 @@
   --fs-item-title: 21px;
   --fs-item-text: 18px;
   --lh-item-text: 26px;
+  /* 小さな 部品の 文字。せまい所に ならぶので、大きくする はばは ひかえめ */
+  --fs-axis: 15px; /* グラフの 目もり・線の 説明 */
+  --fs-badge: 16px; /* 札（レベル・見せています） */
+  --fs-sub: 19px; /* 行の 名前・そえる 文 */
+  --fs-value: 20px; /* 行の 右の 値 */
+  --fs-lead: 22px; /* 少し 大きい 説明 */
+  --fs-stat: 24px; /* まとめの 数字・窓の 見出し */
 
   /* 形 */
   --border-ink: 2.5px; /* 押せるもののふち */
@@ -83,6 +90,12 @@
   --fs-item-title: 24px;
   --fs-item-text: 20px;
   --lh-item-text: 29px;
+  --fs-axis: 17px;
+  --fs-badge: 19px;
+  --fs-sub: 21px;
+  --fs-value: 22px;
+  --fs-lead: 24px;
+  --fs-stat: 27px;
 }
 
 :root[data-text-size="xlarge"] {
@@ -99,4 +112,10 @@
   --fs-item-title: 27px;
   --fs-item-text: 22px;
   --lh-item-text: 32px;
+  --fs-axis: 19px;
+  --fs-badge: 21px;
+  --fs-sub: 24px;
+  --fs-value: 25px;
+  --fs-lead: 27px;
+  --fs-stat: 30px;
 }

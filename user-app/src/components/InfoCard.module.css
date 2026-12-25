@@ -27,14 +27,14 @@
 
 .title {
   font-size: var(--fs-item-title);
-  line-height: 27px;
+  line-height: 1.286;
   font-weight: 700;
   color: var(--color-sumi);
 }
 
 .titleSmall {
-  font-size: 19px;
-  line-height: 25px;
+  font-size: var(--fs-sub);
+  line-height: 1.316;
   font-weight: 700;
   color: var(--color-sumi);
 }

@@ -6,9 +6,9 @@
 }
 
 .count {
-  font-size: 18px;
+  font-size: var(--fs-note);
   font-weight: 700;
-  line-height: 18px;
+  line-height: 1;
   text-align: right;
   color: var(--color-sumi-soft);
   font-variant-numeric: tabular-nums;

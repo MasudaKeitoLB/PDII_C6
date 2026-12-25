@@ -8,6 +8,7 @@ import { Heading, Lead, Note, Screen } from '../../components/Screen';
 import { TextField } from '../../components/TextField';
 import { useAppState, useUser } from '../../flow/AppState';
 import type { RouteId } from '../../flow/routes';
+import { HEIGHT_MAX_CM, HEIGHT_MIN_CM, NAME_MAX_LENGTH, NICKNAME_MAX_LENGTH, WEIGHT_MAX_KG, WEIGHT_MIN_KG } from '../../lib/limits';
 import { logoutAppUser, updateProfile } from '../../lib/store';
 import { logoutFromServer } from '../../lib/sync';
 import screens from '../screens.module.css';
@@ -113,7 +114,7 @@ export function ProfileTextEditScreen({ field }: { field: 'name' | 'nickname' })
           id={`me-${field}`}
           label={label}
           value={value}
-          maxLength={field === 'name' ? 20 : 8}
+          maxLength={field === 'name' ? NAME_MAX_LENGTH : NICKNAME_MAX_LENGTH}
           autoComplete={field === 'name' ? 'name' : 'nickname'}
           error={error}
           onChange={(v) => {
@@ -169,7 +170,7 @@ export function ProfileNumberEditScreen({ field }: { field: 'heightCm' | 'weight
         だいたいで 大丈夫です
       </Lead>
       <div className={screens.stepper}>
-        <NumberStepper id={`me-${field}`} label={label} value={value} unit={unit} min={height ? 100 : 25} max={height ? 220 : 150} onChange={setValue} />
+        <NumberStepper id={`me-${field}`} label={label} value={value} unit={unit} min={height ? HEIGHT_MIN_CM : WEIGHT_MIN_KG} max={height ? HEIGHT_MAX_CM : WEIGHT_MAX_KG} onChange={setValue} />
       </div>
       <Note className={screens.stepperNote}>
         ＋や－を押すと 1{unit}ずつ変わります。

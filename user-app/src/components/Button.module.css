@@ -19,3 +19,12 @@
   top: 50%;
   transform: translateY(-50%);
 }
+
+/* 文字を 大きくしたとき：「＞」の ないボタンは 左右の余白を へらし、ことばの 途中では 折らない（空白で 折る） */
+:root[data-text-size] .button {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+:root[data-text-size] .button:not(:has(> .arrow)) {
+  padding-inline: 16px;
+}

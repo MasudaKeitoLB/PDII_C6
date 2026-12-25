@@ -5,7 +5,7 @@
 
 .label {
   font-size: var(--fs-label);
-  line-height: 24px;
+  line-height: 1.2;
   font-weight: 700;
   color: var(--color-sumi);
 }
@@ -30,7 +30,7 @@
 .input::placeholder {
   color: var(--color-hint);
   font-weight: 400;
-  font-size: 24px;
+  font-size: var(--fs-stat);
 }
 
 .input:focus {

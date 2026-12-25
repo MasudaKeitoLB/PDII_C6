@@ -4,9 +4,10 @@ import { Heading, Lead, Screen } from '../../components/Screen';
 import { useAppState } from '../../flow/AppState';
 import { listenMotion, type MotionSignal } from '../../lib/motion';
 import { hasPermissionButton, queryAccelerometer, type MotionAccess, type SensorPermission } from '../../lib/permissions';
-import { BROWSER_LABEL, detectBrowser, detectOs, OS_LABEL, type BrowserName } from '../../lib/platform';
-import { createStepDetector, stepOptionsFor, type MotionOs, type StepDetector } from '../../lib/stepDetector';
+import { BROWSER_LABEL, detectBrowser, detectOs, OS_LABEL } from '../../lib/platform';
+import { createStepDetector, stepOptionsFor, type StepDetector } from '../../lib/stepDetector';
 import { readJson, removeKey, writeJson } from '../../lib/storage';
+import { isTrial, type Carry, type Counts, type Trial, type VariantId } from '../../lib/stepTrials';
 import s from './check.module.css';
 
 // 歩数の精度を 確かめる記録。利用者のデータではないので store.ts（試作のサーバー）の外に置く
@@ -20,22 +21,10 @@ const VARIANTS = [
   { id: 'A', threshold: 1.0 },
   { id: 'B', threshold: APP_THRESHOLD },
   { id: 'C', threshold: 1.5 },
-] as const;
-type VariantId = (typeof VARIANTS)[number]['id'];
-type Counts = Record<VariantId, number>;
+] as const satisfies readonly { id: VariantId; threshold: number }[];
 const ZERO: Counts = { A: 0, B: 0, C: 0 };
 
-const CARRY_LABEL = { hand: '手に持つ', pocket: 'ポケット', bag: 'かばん' } as const;
-type Carry = keyof typeof CARRY_LABEL;
-
-interface Trial {
-  at: string;
-  carry: Carry;
-  actual: number;
-  counts: Counts;
-  /** 測った端末（Android版から。前の記録には ない） */
-  env?: { os: MotionOs; browser: BrowserName; rate: number | null };
-}
+const CARRY_LABEL: Record<Carry, string> = { hand: '手に持つ', pocket: 'ポケット', bag: 'かばん' };
 
 const ACCESS_LABEL: Record<MotionAccess, string> = {
   checking: '調べています',
@@ -60,7 +49,7 @@ const PERMISSION_LABEL: Record<SensorPermission, string> = {
 
 function readTrials(): Trial[] {
   const saved = readJson<unknown>(TRIALS_KEY, []);
-  return Array.isArray(saved) ? (saved as Trial[]) : [];
+  return Array.isArray(saved) ? saved.filter(isTrial) : [];
 }
 
 function gapPercent(count: number, actual: number): string {

@@ -20,9 +20,18 @@
   background: var(--color-white);
 }
 
-/* 短いスマホの画面では 上に よせて、窓の 下の ボタンまで 見せる（文字が 大きいとき） */
+/* 短い スマホの 画面・文字を 大きくしたとき：まん中に よせて、下の「やめずに もどる」まで 見せる */
 @media (max-height: 765px) {
   [data-screen='phone'] .backdrop {
-    padding-top: 72px;
+    padding-block: 16px;
   }
+  [data-screen='phone'] .dialog {
+    margin-block: auto;
+  }
+}
+:root[data-text-size='xlarge'] .backdrop {
+  padding-block: 24px;
+}
+:root[data-text-size='xlarge'] .dialog {
+  margin-block: auto;
 }

@@ -180,7 +180,9 @@ export function HomeScreen() {
           </Place>
           <Place x={11} y={windowTop}>
             <GameWindow className={s.statusWindow}>
-              <p className={s.heroName}>{user.nickname}</p>
+              <p className={s.heroName} style={{ '--name-len': [...user.nickname].length } as CSSProperties}>
+                {user.nickname}
+              </p>
               <p className={s.level}>
                 <span className={s.levelLabel}>レベル</span>
                 <span className={s.levelValue}>{user.game.level}</span>

@@ -5,6 +5,7 @@ import { TextField } from '../../components/TextField';
 import { useAppState, useStep } from '../../flow/AppState';
 import { useWideLayout } from '../../flow/useWideLayout';
 import { isAdminEntryCode } from '../../lib/admin';
+import { NAME_MAX_LENGTH } from '../../lib/limits';
 import s from '../screens.module.css';
 
 /**
@@ -54,7 +55,7 @@ export function LoginNameScreen() {
           label="お名前"
           value={loginDraft.name}
           placeholder="例：山田 花子"
-          maxLength={20}
+          maxLength={NAME_MAX_LENGTH}
           autoComplete="name"
           error={error}
           onChange={(name) => {

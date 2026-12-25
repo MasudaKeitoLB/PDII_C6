@@ -64,8 +64,8 @@
   border: 2px solid var(--color-gold-line);
   border-radius: 15px;
   background: var(--color-gold-pale);
-  font-size: 16px;
-  line-height: 26px;
+  font-size: var(--fs-badge);
+  line-height: 1.625;
   font-weight: 700;
   color: var(--color-gold-text);
 }
@@ -76,8 +76,8 @@
   border: 2px solid var(--color-line);
   border-radius: 15px;
   background: var(--color-white);
-  font-size: 16px;
-  line-height: 26px;
+  font-size: var(--fs-badge);
+  line-height: 1.625;
   font-weight: 700;
   color: var(--color-sumi-soft);
   white-space: nowrap;
@@ -183,7 +183,7 @@
 }
 .sizeLabel {
   padding-bottom: 3px;
-  font-size: 22px;
+  font-size: var(--fs-lead);
   line-height: 1;
   font-weight: 700;
 }
@@ -280,12 +280,12 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  height: 32px;
+  min-height: 32px;
   margin-top: 12.4px;
   padding: 0 22px 2px 9.4px;
   border: 2px solid;
-  border-radius: 16px;
-  font-size: 16px;
+  border-radius: 20px;
+  font-size: var(--fs-badge);
   font-weight: 700;
 }
 .statusOn {
@@ -313,11 +313,11 @@
   place-items: center;
   /* カードのふちから 左右とも 17px（Figma M-03：画面の端から 37px） */
   width: calc(100% + 54px);
-  height: 54px;
+  min-height: 56px;
   margin: 10px 0 0 -53px;
   padding-bottom: 3px;
   border-radius: var(--radius-control);
-  font-size: 20px;
+  font-size: var(--fs-value);
   font-weight: 700;
 }
 
@@ -344,8 +344,8 @@
 }
 .confirmTitle {
   margin-top: 16.7px;
-  font-size: 24px;
-  line-height: 36px;
+  font-size: var(--fs-stat);
+  line-height: 1.5;
   font-weight: 700;
 }
 .confirmText {

@@ -74,7 +74,7 @@
 .shareLabel {
   margin-top: 28.5px;
   font-size: var(--fs-label);
-  line-height: 24px;
+  line-height: 1.2;
   font-weight: 700;
 }
 .shareTargets {
@@ -190,14 +190,14 @@
 }
 .readyMain {
   font-size: var(--fs-body);
-  line-height: 30px;
+  line-height: 1.5;
   font-weight: 700;
   color: var(--color-white);
 }
 .readySub {
   margin-top: 2px;
   font-size: var(--fs-note-sm);
-  line-height: 25.5px;
+  line-height: 1.5;
   color: var(--color-navy-sub);
 }
 

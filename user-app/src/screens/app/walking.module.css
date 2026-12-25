@@ -38,11 +38,11 @@
   justify-content: center;
   gap: 15px;
   min-width: 192px;
-  height: 44px;
+  min-height: 44px;
   padding: 0 22px 0 14px;
   border-radius: 22px;
   background: var(--color-navy-2);
-  font-size: 19px;
+  font-size: var(--fs-sub);
   font-weight: 700;
 }
 
@@ -55,8 +55,8 @@
 
 .sub {
   margin-top: 38px;
-  font-size: 22px;
-  line-height: 34px;
+  font-size: var(--fs-lead);
+  line-height: 1.545;
   color: var(--color-navy-sub);
 }
 
@@ -69,9 +69,61 @@
   padding: 8px 12px 10px;
   border-radius: var(--radius-card);
   background: var(--color-navy-2);
-  font-size: 19px;
+  font-size: var(--fs-sub);
   line-height: 1.35;
   font-weight: 700;
+}
+
+/* 歩いていないのに 出たときの 逃げ道：歩いている人が つい 押さないよう、台より ひかえめに（ふちだけ・細い字）する */
+.hold {
+  /* ことばの 途中では 折らない（空白で 折る） */
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 60px;
+  margin-top: 12px;
+  padding: 6px 12px;
+  overflow: hidden;
+  border: 2px solid var(--color-navy-3);
+  border-radius: var(--radius-card);
+  color: var(--color-navy-sub);
+  /* 押しつづける間に、画面が 動く・字が 選ばれる・メニューが 出る のを 止める */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.hold[data-holding] {
+  border-color: var(--color-gold);
+  color: var(--color-white);
+}
+/* 紺の上でも 見える ふち */
+.hold:focus-visible {
+  outline-color: var(--color-gold);
+}
+/* 進み具合：左から のびる 帯（長さは HoldToUnlock.tsx が 入れる） */
+.holdBar {
+  position: absolute;
+  inset: 0;
+  background: var(--color-navy-4);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+.holdText {
+  position: relative;
+  grid-area: 1 / 1;
+  font-size: var(--fs-note);
+  line-height: 1.35;
+}
+.holdText small {
+  display: block;
+  font-size: var(--fs-note-sm);
+}
+.holdText[data-shown='false'] {
+  visibility: hidden;
 }
 
 /* 短い スマホの 画面：上下の 余白だけ つめて、下の 案内まで 1画面に おさめる */
@@ -80,8 +132,10 @@
     padding-top: calc(var(--safe-top) + 16px);
     padding-bottom: calc(var(--safe-bottom) + 16px);
   }
+  /* 場面は 上の 空だけ 切る（道と 主人公は 切らない） */
   [data-screen='phone'] .lock > [data-walk-scene] {
-    margin-top: 28px;
+    margin-top: calc(24px - 44px);
+    clip-path: inset(44px 0 0);
   }
   [data-screen='phone'] .headline {
     margin-top: 26px;
@@ -92,7 +146,8 @@
 }
 @media (max-height: 610px) {
   [data-screen='phone'] .lock > [data-walk-scene] {
-    margin-top: 14px;
+    margin-top: calc(14px - 64px);
+    clip-path: inset(64px 0 0);
   }
   [data-screen='phone'] .headline {
     margin-top: 14px;
@@ -103,5 +158,39 @@
     margin-block: 10px 12px;
     font-size: 20px;
     line-height: 30px;
+  }
+}
+
+/* 文字を 大きくしたとき × 短い画面：絵を 小さくして 文字と ボタンを 先に 見せる（H-01b と 同じ 考え） */
+@media (max-height: 720px) {
+  :root[data-text-size] [data-screen='phone'] .lock {
+    padding-top: calc(var(--safe-top) + 10px);
+    padding-bottom: calc(var(--safe-bottom) + 10px);
+  }
+  :root[data-text-size] [data-screen='phone'] .lock > [data-walk-scene] {
+    margin-top: calc(12px - 66px);
+    clip-path: inset(66px 0 0);
+  }
+  :root[data-text-size] [data-screen='phone'] .headline {
+    margin-top: 16px;
+    line-height: 44px;
+  }
+  :root[data-text-size] [data-screen='phone'] .sub {
+    margin-block: 10px;
+    line-height: 1.4;
+  }
+  :root[data-text-size] [data-screen='phone'] .hold {
+    margin-top: 8px;
+  }
+}
+@media (max-height: 630px) {
+  :root[data-text-size='xlarge'] [data-screen='phone'] .lock > [data-walk-scene] {
+    display: none;
+  }
+}
+@media (max-height: 610px) {
+  :root[data-text-size] [data-screen='phone'] .headline {
+    margin-top: 12px;
+    line-height: 40px;
   }
 }

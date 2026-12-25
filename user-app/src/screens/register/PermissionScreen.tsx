@@ -9,6 +9,8 @@ import { Heading, Lead, Screen } from '../../components/Screen';
 import { useAppState } from '../../flow/AppState';
 import { registerUser } from '../../lib/auth';
 import { DEFAULT_HEIGHT_CM, DEFAULT_WEIGHT_KG } from '../../lib/bodyDefaults';
+import { getLastTextSize } from '../../lib/lastTextSize';
+import { setTextSize } from '../../lib/store';
 import type { Profile } from '../../lib/types';
 import s from '../screens.module.css';
 
@@ -38,6 +40,7 @@ export function PermissionScreen() {
     setBusy(true);
     // iPhone では ボタン操作の中で 最初に 許可を求める（この前に await を はさまない）。
     // 許可されなくても 登録は進める（あとから ホームで 許可できる）
+    const textSize = getLastTextSize();
     try {
       await allowMotion();
       const profile: Profile = {
@@ -51,7 +54,9 @@ export function PermissionScreen() {
         dailyGoalSteps: r.dailyGoalSteps,
       };
       // 「今は見せない」を選んだときや まだ選んでいないときは 見せない（N-14）
-      registerUser(profile, r.shareConsent?.agreed ?? false);
+      const registered = registerUser(profile, r.shareConsent?.agreed ?? false);
+      // 登録の 間に 使っていた 文字の大きさを そのまま 使う（ホームで 急に 小さく しない）
+      if (textSize !== 'normal') setTextSize(registered.id, textSize);
     } catch (e) {
       // 登録できなかったときだけ もう一度 押せるようにする（できたときは 次の画面へ 移るまで 押せないまま）
       sending.current = false;

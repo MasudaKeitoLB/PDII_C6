@@ -90,7 +90,8 @@
 }
 
 .optionLabel small {
-  font-size: 19px;
+  display: inline-block;
+  font-size: var(--fs-sub);
   color: var(--color-sumi-soft);
 }
 
