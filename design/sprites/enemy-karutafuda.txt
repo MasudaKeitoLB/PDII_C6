@@ -1,0 +1,24 @@
+name: かるたふだ
+palette:
+k #1E1B18 りんかく・目・字の 線
+g #1F6E43 ふだの ふち
+w #FFFFFF ふだの 地
+s #D5DAE8 うしろの ふだの かげ
+r #D9482B 朱の 丸
+grid:
+.....kkkkkkkkkkk
+.....kgggggggggk
+.....kgsssssssgk
+kkkkkkkkkkksssgk
+kgggggggggksssgk
+kgwwrrrwwgksssgk
+kgwwrrrwwgksssgk
+kgwwrrrwwgksssgk
+kgwwwwwwwgksssgk
+kgwkwwwkwgksssgk
+kgwkwwwkwgksssgk
+kgwwwwwwwgkggggk
+kgwkwkwkwgkkkkkk
+kgwwwkwkwgk.....
+kgggggggggk.....
+kkkkkkkkkkk.....

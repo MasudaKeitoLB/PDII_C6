@@ -1,0 +1,25 @@
+name: ぬくこたつ
+palette:
+k #1E1B18 りんかく・目
+c #B87736 天板
+r #D9482B ふとん
+R #A63D2F ふとんの かげ
+y #FFC53D 明かり・もよう
+o #E8732C みかん
+grid:
+................
+......kkkk......
+.....kooook.....
+.....kooook.....
+kkkkkkkkkkkkkkkk
+kcccccccccccccck
+kkkkkkkkkkkkkkkk
+..kryrryrryrRk..
+..krrrrrrrrrRk..
+.kryrryrryrryRk.
+.krrrrrrrrrrRRk.
+krrrrrrrrrrrrrRk
+kyyykkyyyykkyyyk
+kyyykkyyyykkyyyk
+kRyyyyyyyyyyyyRk
+.kkkkkkkkkkkkkk.

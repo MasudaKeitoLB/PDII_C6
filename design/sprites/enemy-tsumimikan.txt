@@ -1,0 +1,24 @@
+name: つみみかん
+palette:
+k #1E1B18 りんかく・目
+o #E8732C みかん
+O #C4500F みかんの かげ
+l #FFAE7A ひかり
+g #3E9A63 へた・葉
+grid:
+........ggg.....
+.....kkggkkk....
+....kllgoooOk...
+...kloooooooOk..
+...kokkookkoOk..
+...kokkookkoOk..
+...kooooooooOk..
+....kooooooOk...
+..kkkkkkkkkkkk..
+.klloookklloook.
+klloooOkklloooOk
+klooooOkklooooOk
+koooooOkkoooooOk
+kooooOOkkooooOOk
+.kOOOOk..kOOOOk.
+..kkkk....kkkk..

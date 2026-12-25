@@ -1,0 +1,25 @@
+name: おきあがりこ
+palette:
+k #1E1B18 りんかく・目
+w #FFFFFF 顔
+r #D9482B 朱の きもの
+R #A63A2B きものの かげ
+y #FFC53D 金の 帯
+s #8E97AD ゆれる 線
+grid:
+.....kkkkkk.....
+....kwwwwwwk....
+.s.kwwwwwwwwk.s.
+s..kwkkwwkkwk..s
+s..kwkkwwkkwk..s
+...kwwwwwwwwk...
+..krrwwwwwwrrk..
+.krrrrrrrrrrRRk.
+krrrrrrrrrrrRRRk
+kyyyyyyyyyyyyyyk
+kyyyyyyyyyyyyyyk
+krrrrrrrrrrrRRRk
+.krrrrrrrrrRRRk.
+..krrrrrrRRRRk..
+...kkRRRRRRkk...
+.....kkkkkk.....

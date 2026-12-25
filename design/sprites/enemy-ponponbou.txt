@@ -1,0 +1,24 @@
+name: ぽんぽんぼう
+palette:
+k #1E1B18 りんかく・目
+r #D9482B 毛糸
+R #A63D2F 毛糸の かげ
+w #FFFFFF しま・ぼんぼん
+v #C3D0E8 白の かげ
+grid:
+.....kkkkkk.....
+....kwwwwwvk....
+....kwwwvvvk....
+....kkkkkkkk....
+...krrrrrrrRk...
+..kwwwwwwwwwvk..
+.krrrrrrrrrrrRk.
+.krrkkrrrrkkrRk.
+.krrkkrrrrkkrRk.
+.krrrrrrrrrrRRk.
+.kwwwwwwwwwwwvk.
+kkkkkkkkkkkkkkkk
+kwvwwvwwvwwvwwvk
+kwvwwvwwvwwvwwvk
+kwvwwvwwvwwvwwvk
+.kkkkkkkkkkkkkk.

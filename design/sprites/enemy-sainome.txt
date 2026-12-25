@@ -1,0 +1,23 @@
+name: さいのめ
+palette:
+k #1E1B18 りんかく・目
+w #FFFFFF 白い 面
+s #D5DAE8 横の 面
+r #D9482B 朱の 点
+grid:
+.....kkkkkkkkkkk
+....kwwwwwwwwwkk
+...kwwwrrrwwwksk
+..kwwwrrrwwwkssk
+.kwwwwwwwwwksssk
+kkkkkkkkkkkssksk
+kwwwwwwwwwkssksk
+kwwwwwwwwwkskssk
+kwkkwwwkkwkskssk
+kwkkwwwkkwkksssk
+kwwwwwwwwwkksssk
+kwwwwwwwwwksssk.
+kwwwwwwwwwkssk..
+kwwwwwwwwwksk...
+kwwwwwwwwwkk....
+kkkkkkkkkkk.....

@@ -1,0 +1,24 @@
+name: ころむすび
+palette:
+k #1E1B18 りんかく・目
+w #FFFFFF ごはん
+s #D3D8E4 ごはんの かげ
+n #2F4A3A のり
+b #B07A45 ころがる 線
+grid:
+.....kkk........
+....kwwwk.......
+...kwwwwwk......
+...kwwwwwk......
+..kwwwwwwsk..b..
+..kwwwwwwsk...b.
+.kwkkwwwkksk..b.
+.kwkkwwwkksk..b.
+kwwwwwwwwwssk..b
+kwwwwwwwwwssk..b
+kwwkkkkkkkssk..b
+kwwknnnnnkssk..b
+kwwknnnnnkssk.b.
+.kwknnnnnksk....
+..kkkkkkkkk.....
+................

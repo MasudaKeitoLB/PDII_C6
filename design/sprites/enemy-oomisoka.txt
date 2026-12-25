@@ -1,0 +1,41 @@
+name: おおみそか
+palette:
+k #1E1B18 りんかく・目
+t #3E8F86 青緑の かね
+d #2A6560 かねの かげ
+l #7CC4B8 かねの ひかり
+y #FFC53D 金の 帯・つき座・つりなわ
+b #A8763A 木の はり・丸太
+grid:
+kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+..y..y...........kyyyyk.........
+..y..y..........kyyyyyyk........
+..y..y.........kyyykkyyyk.......
+..y..y.........kyykkkkyyk.......
+..y..y........kkllttttddkk......
+..y..y.......klllttttttdddk.....
+..y..y......kllltttttttddddk....
+..y..y.....kllyltytyytytdyddk...
+..y..y....klllltttttttttdddddk..
+..y..y....kyyyyyyyyyyyyyyyyyyk..
+..y..y....klllltttttttttdddddk..
+..y..y....kllllkkttttttkkddddk..
+..y..y....kllllkkttttttkkddddk..
+..y..y....kllllkkttttttkkddddk..
+..y..y....klllltttttttttdddddk..
+..y..y....kddddddddddddddddddk..
+.kkkkkk...klllltttttttttdddddk..
+kbybbybk..klllltttyyyyttdddddk..
+kbybbybk..kllllttyykkyytdddddk..
+kbybbybk..kllllttykyykytdddddk..
+kbybbybk..kllllttykyykytdddddk..
+kbybbybk.klllllttyykkyyttdddddk.
+.kkkkkk..kllllltttyyyytttdddddk.
+.........kyyyyyyyyyyyyyyyyyyyyk.
+........kllllltttttttttttddddddk
+........kllllltttttttttttddddddk
+........kllllltttttttttttddddddk
+........kllllltttttttttttddddddk
+.........kkkkkkkkkkkkkkkkkkkkkk.
