@@ -16,7 +16,7 @@ import type { AppUser } from './types.ts';
 
 /**
  * loading：はじめて 読んでいる／ready：使える／offline：つながらない（前の 記録が あれば それを 見せる）／
- * expired：入りなおしが いる／unavailable：この人の 記録が サーバーに ない
+ * expired：入りなおしが いる／unavailable：この人の 記録が サーバーに ない・サーバーの 準備が まだ
  */
 export type SocialPhase = 'loading' | 'ready' | 'offline' | 'expired' | 'unavailable';
 
@@ -90,7 +90,8 @@ async function send(user: AppUser, name: string, args: DemoArgs): Promise<Sent> 
   // 登録が まだ サーバーに とどいていない（圏外で 登録した など）。とどいたら 使える
   if (!account.registered) return { ok: false, phase: 'offline' };
   const res = await callRpc(`hoho_social_${name}`, { p_token: account.token, ...args });
-  if (!res.ok) return { ok: false, phase: 'offline' };
+  // 404 は サーバーに この関数が まだ ない（SQL を 流す前）。電波の せいでは ないので、使えないと 伝える
+  if (!res.ok) return { ok: false, phase: res.status === 404 ? 'unavailable' : 'offline' };
   if (replyStatus(res.data) === 'invalid_token') {
     // 待っている間に 入りなおして 合言葉が 新しくなっていたら、新しいほうは 消さない
     if (getAccount(user.id)?.token === account.token) setAccountState(user.id, 'invalid');
