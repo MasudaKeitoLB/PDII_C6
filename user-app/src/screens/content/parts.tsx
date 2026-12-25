@@ -1,6 +1,5 @@
 // 広告・特典の 見た目。利用者の 画面と、運営者が 公開する前に 確かめる 画面（AdminPcContentsScreen）で 同じ ものを 使う。
 import { Chevron } from '../../components/Chevron';
-import { FieldMessage } from '../../components/FieldMessage';
 import pressable from '../../components/pressable.module.css';
 import { hostOf, periodText, type AdBody, type CouponBody } from '../../lib/content';
 import { formatSteps } from '../../lib/health';
@@ -91,7 +90,7 @@ export function CouponDetail({ body, limited, soldOut, points }: { body: CouponB
       )}
       {body.sample && <SampleNote>これは 見本です。本物の お店では 使えません</SampleNote>}
       {soldOut ? (
-        <FieldMessage>この特典は おわりました</FieldMessage>
+        <p className={s.shortNote}>この特典は おわりました</p>
       ) : (
         points !== null && points < body.cost && <p className={s.shortNote}>いま 使えるのは {formatSteps(points)}ポイントです。歩いて たまったら 交換できます</p>
       )}

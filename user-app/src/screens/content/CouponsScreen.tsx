@@ -121,7 +121,7 @@ function DetailPage({ userId, coupon, points, onBack, onDone }: { userId: string
       title="特典の 中身"
       onBack={onBack}
       backLabel="一覧"
-      footer={enough && <Button onClick={() => setAsking(true)}>{formatSteps(cost)}ポイントで 交換する</Button>}
+      footer={enough && <Button onClick={() => setAsking(true)}>ポイントと 交換する</Button>}
       overlay={
         asking && (
           <Dialog label="特典の 交換の 確認" onClose={busy ? () => {} : () => setAsking(false)}>
@@ -204,6 +204,8 @@ function TicketPage({ userId, ticket, onBack }: { userId: string; ticket: Redemp
       }
     >
       {error && <FieldMessage>{error}</FieldMessage>}
+      {!usedAt && !expired && <p className={s.how}>{body.how || 'お店の人に この画面を 見せてください'}</p>}
+      {expired && <p className={s.shortNote}>使える 日を すぎました</p>}
       <section className={s.ticket} data-used={usedAt !== null || undefined} aria-label="お店で 見せる 特典">
         <ShopMark mark={body.mark} size={72} />
         <h1 className={s.detailTitle}>{body.title}</h1>
@@ -211,19 +213,17 @@ function TicketPage({ userId, ticket, onBack }: { userId: string; ticket: Redemp
         {usedAt ? (
           <>
             <p className={s.usedMark}>使いました</p>
-            <p className={s.detailPeriod}>{formatDateTime(new Date(usedAt))}</p>
+            <p className={s.detailPeriod}>{formatDateTime(new Date(usedAt))}に 使いました</p>
           </>
         ) : (
           <>
             <p className={s.ticketCodeLabel}>特典の 番号</p>
             <p className={s.ticketCode}>{ticket.code}</p>
+            <p className={s.detailPeriod}>{formatDateTime(new Date(ticket.redeemedAt))}に 交換</p>
           </>
         )}
-        <p className={s.detailPeriod}>{formatDateTime(new Date(ticket.redeemedAt))}に 交換</p>
-        {body.sample && <SampleNote>見本の 特典です。本物の お店では 使えません</SampleNote>}
       </section>
-      {expired && <FieldMessage>使える 日を すぎました</FieldMessage>}
-      {!usedAt && !expired && body.how && <p className={s.how}>{body.how}</p>}
+      {body.sample && <SampleNote>見本の 特典です。本物の お店では 使えません</SampleNote>}
     </Screen>
   );
 }
