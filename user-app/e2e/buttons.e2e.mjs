@@ -2222,6 +2222,8 @@ await test('98 歩く力の 入力：施設の スタッフだけ。まちがい
   const rows = page.locator('main tbody tr');
   assert((await rows.count()) === 4, '1件 ふえていない');
   await rows.first().getByRole('button', { name: /直す$/ }).click();
+  // 押すと 操作の 位置が 入力欄の はじめ（日付）に 移る。移る 前に 打つと、文字が 別の 欄に 入る
+  await page.waitForFunction(() => document.activeElement?.type === 'date');
   await field('5メートルを 歩いた 秒数').fill('6.1');
   await btn('山田 花子さんの 記録を 直す').click();
   await visible(rows.first().getByText('6.1秒'), '直した 秒数');
