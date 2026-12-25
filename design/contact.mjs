@@ -53,6 +53,15 @@ const AREAS = {
       'ukiwakka', 'hokakebune', 'pikatoudai', 'zabunami', 'takotsubo', 'tamatebako', 'nyuudou',
     ],
   },
+  area6: {
+    title: 'エリア6　ゆきあかりの縁側（冬）',
+    scene: 'linear-gradient(#26305A 0 60%, #F4F7FC 60% 100%)',
+    sceneLabel: '雪あかりの 夜と 雪の 道',
+    ids: [
+      'yukidaruma', 'nukukotatsu', 'tsumimikan', 'tsuraran', 'yugeyakan', 'yakimochi', 'tebukuron',
+      'yutanpon', 'yukinohana', 'hoshidaikon', 'ponponbou', 'pettanusu', 'chabashira', 'dokayuki',
+    ],
+  },
 };
 
 const names = Object.fromEntries(listSprites().map((s) => [s.id, s.name]));

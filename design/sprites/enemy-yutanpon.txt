@@ -1,0 +1,25 @@
+name: ゆたんぽん
+palette:
+k #1E1B18 りんかく・目
+w #F4F7FB ひかり
+s #C9D3E3 銀色
+d #8C94A6 波すじ
+y #FFC53D 口がね
+Y #D9922B 口がねの かげ
+grid:
+................
+.....kkkkkk.....
+.....kyyyYk.....
+......kyYk......
+...kkkkkkkkkk...
+.kkwwwwwwwwwskk.
+.kwwddddddddssk.
+kwddwwwwwwwwddsk
+kwwwddddddddwwsk
+kwddkkwwwwkkddsk
+kwwwkkwwwwkkwssk
+kwwwddddddddsssk
+kwddwwwsssssddsk
+.kwwddddddddssk.
+.kkddssssssddkk.
+...kkkkkkkkkk...
