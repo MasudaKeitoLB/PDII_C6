@@ -52,10 +52,11 @@ function AdPage({ ad, onClose }: { ad: LiveAd; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
   close.current = onClose;
+  // とじたら もどる 場所。中の Screen が 開くときに 位置を 移すので、その前（はじめて 描くとき）に おぼえる
+  const [opener] = useState(() => document.activeElement);
 
   useEffect(() => {
     const el = ref.current;
-    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     el?.querySelector<HTMLElement>('button')?.focus({ preventScroll: true });
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') close.current();
@@ -71,9 +72,9 @@ function AdPage({ ad, onClose }: { ad: LiveAd; onClose: () => void }) {
     window.addEventListener('keydown', onKey);
     return () => {
       window.removeEventListener('keydown', onKey);
-      if (opener?.isConnected) opener.focus({ preventScroll: true });
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true });
     };
-  }, []);
+  }, [opener]);
 
   return (
     <div ref={ref} className={s.cover} role="dialog" aria-modal="true" aria-label={AD_LABEL}>

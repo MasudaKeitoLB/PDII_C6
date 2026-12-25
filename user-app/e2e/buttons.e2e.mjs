@@ -1935,6 +1935,7 @@ const enterOperator = async () => {
   await waitHash('admin-pc-contents');
 };
 const field = (label) => page.getByLabel(label, { exact: true });
+const adminMenu = () => page.getByRole('navigation', { name: '管理者メニュー' });
 /** 1件の 行（題で さがす） */
 const contentRow = (title) => page.locator('main li', { hasText: title });
 
@@ -2106,7 +2107,7 @@ await test('95 歩く力の 記録：3つの はかり方の 秒数と 前との
 await test('96 運営者：広告は 下書き → 見え方 → 公開 の 順。あぶない リンクは 登録できず、公開するまで 利用者に 出ない。止めると すぐ 消える', async () => {
   await reset();
   await enterOperator();
-  assert((await page.getByRole('link', { name: '利用者の一覧' }).count()) === 0, '運営者に 利用者の 一覧が 出ている');
+  assert((await adminMenu().getByRole('link', { name: '利用者の一覧' }).count()) === 0, '運営者に 利用者の 一覧が 出ている');
   for (const r of ['admin-pc-list', 'admin-pc-user', 'admin-pc-walktest', 'admin-list']) {
     await page.evaluate((h) => (location.hash = h), r);
     await waitHash('admin-pc-contents');
@@ -2201,11 +2202,11 @@ await test('97 運営者の おだい：公開すると 季節の おだいに �
 await test('98 歩く力の 入力：施設の スタッフだけ。まちがいは 直す・取り消す。共有を やめた人は すぐ 見えなくなる', async () => {
   await reset();
   await enterAdmin('佐藤 恵子', true);
-  assert((await page.getByRole('link', { name: '歩く力の 記録' }).count()) === 0, 'ケアマネージャーに 入口が 出ている');
+  assert((await adminMenu().getByRole('link', { name: '歩く力の 記録' }).count()) === 0, 'ケアマネージャーに 入口が 出ている');
   await go('admin-pc-walktest');
   await visible(page.getByText('この画面は 施設の スタッフだけが 使えます'), '使えない 案内');
   await enterAdmin('田村 美咲', true);
-  await page.getByRole('link', { name: '歩く力の 記録' }).click();
+  await adminMenu().getByRole('link', { name: '歩く力の 記録' }).click();
   await waitHash('admin-pc-walktest');
   await btnLike(/^山田 花子/).click();
   await visible(page.getByText(/かならず スタッフが そばに 付き添って はかってください/), '付き添いの 注意');

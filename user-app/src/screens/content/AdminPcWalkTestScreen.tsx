@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import pressable from '../../components/pressable.module.css';
 import { useAppState } from '../../flow/AppState';
 import { matchesName } from '../../lib/admin';
 import { dayKey, formatDateTime, now } from '../../lib/dates';
@@ -51,9 +52,9 @@ function StaffPage({ account }: { account: AdminAccount }) {
           <p className={pc.stamp} aria-live="polite">
             {loading && list.length === 0 ? '読み込んでいます…' : `${formatDateTime(fetchedAt)} 時点の 利用者`}
           </p>
-          <AdminButton disabled={loading} onClick={refresh}>
+          <button type="button" disabled={loading} className={`${pressable.pressable} ${pc.refresh}`} onClick={refresh}>
             最新にする
-          </AdminButton>
+          </button>
         </header>
       }
       overlay={overlay}
@@ -184,7 +185,7 @@ function PersonPage({ account, userId, name, setOverlay }: { account: AdminAccou
   return (
     <section aria-label={`${name}さんの 歩く力の 記録`}>
       <h2 className={s.personName}>{name}さん</h2>
-      <p className={s.care}>転ばないよう、かならず スタッフが そばに 付き添って はかってください。つらそうな ときは すぐに やめます</p>
+      <p className={s.care}>かならず スタッフが そばに 付き添って はかってください。つらそうなら すぐに やめます</p>
       <div className={s.card}>
         <h3 className={s.cardTitle}>{editing ? `${dayText(editing.testedOn, today)}の 記録を 直す` : '新しい 記録を 入れる'}</h3>
         <div ref={formRef} className={s.form}>
@@ -216,7 +217,7 @@ function PersonPage({ account, userId, name, setOverlay }: { account: AdminAccou
             {(p) => <input {...p} autoComplete="off" value={form.note} onChange={(e) => change({ note: e.target.value }, 'note')} />}
           </Field>
           {message && (
-            <p className={s.message} style={{ marginTop: 0 }} data-bad={message.bad || undefined} role={message.bad ? 'alert' : 'status'}>
+            <p className={s.message} data-bad={message.bad || undefined} role={message.bad ? 'alert' : 'status'}>
               {message.text}
             </p>
           )}

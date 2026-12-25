@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import pressable from '../../components/pressable.module.css';
 import { ITEMS, itemDef } from '../../data/items';
 import {
   checkContent,
@@ -142,9 +143,9 @@ function ListPage({
           <p className={pc.stamp} aria-live="polite">
             {data.status === 'loading' && data.items.length === 0 ? '読み込んでいます…' : `${formatDateTime(data.at)} 時点`}
           </p>
-          <AdminButton disabled={data.status === 'loading'} onClick={onRefresh}>
+          <button type="button" disabled={data.status === 'loading'} className={`${pressable.pressable} ${pc.refresh}`} onClick={onRefresh}>
             最新にする
-          </AdminButton>
+          </button>
         </header>
       }
       overlay={
@@ -585,7 +586,7 @@ function ReviewPage({ account, item, onBack, onEdit }: { account: AdminAccount; 
     facts.push(['目標', goalText(body)]);
     facts.push(['ごほうび', rewardText(body)]);
   }
-  facts.push(['見本', body.sample ? '見本' : '本物として 出します']);
+  facts.push(['見本か どうか', body.sample ? '見本として 出します' : '本物として 出します']);
 
   return (
     <PcLayout

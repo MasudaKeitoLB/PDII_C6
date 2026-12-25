@@ -50,6 +50,10 @@
 
 /* ---------- 一覧 ---------- */
 
+.row .buttons {
+  justify-content: flex-end;
+}
+
 .toolbar {
   display: flex;
   align-items: center;
@@ -71,7 +75,7 @@
 }
 .row {
   display: grid;
-  grid-template-columns: 76px minmax(200px, 1fr) minmax(220px, 260px) auto;
+  grid-template-columns: 76px minmax(200px, 1fr) 200px 330px;
   align-items: center;
   gap: 18px;
   padding: 16px 20px;
@@ -85,6 +89,9 @@
   }
   .row > :nth-child(n + 3) {
     grid-column: 2;
+  }
+  .row .buttons {
+    justify-content: flex-start;
   }
 }
 .kind {
@@ -189,6 +196,10 @@
   font: inherit;
   font-size: 16px;
   line-height: 1.5;
+}
+/* 入力の 中では、上の すきまは 並びの 間隔だけに する */
+.form .message {
+  margin-top: 0;
 }
 textarea.input {
   resize: vertical;
@@ -445,6 +456,13 @@ textarea.input {
   text-align: left;
   vertical-align: middle;
   line-height: 1.4;
+}
+.records,
+.label {
+  word-break: auto-phrase;
+}
+.records tbody th {
+  white-space: nowrap;
 }
 .records thead th {
   font-size: 14px;
