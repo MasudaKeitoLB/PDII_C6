@@ -1,0 +1,24 @@
+name: おりづる
+palette:
+k #1E1B18 りんかく・目
+p #A98BD0 ふじ色の 紙
+q #8B6BB8 紙の かげ
+l #CDB8E8 紙の ひかり
+w #FFFFFF おり目
+grid:
+................
+.........kk.....
+........klk.....
+.......kllk.kk..
+.kk....klpkkqk..
+kpqk..kllpkqqk..
+kkpk..kllpkqqk.k
+..kpkkllppkqqkkk
+..kppklllppkqkqk
+...kpkwwwwwwkqqk
+...kplkkllkkppk.
+....klkkllkkpk..
+.....kllllpqk...
+......kllpqk....
+.......klqk.....
+........kk......

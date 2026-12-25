@@ -1,0 +1,25 @@
+name: だるまおとし
+palette:
+k #1E1B18 りんかく・目
+r #D9482B だるま・朱の ばん
+w #FFFFFF だるまの 顔
+b #6CB8EA 空色の ばん
+y #FFC53D 金の ばん・木づち
+g #3E9A63 緑の ばん
+grid:
+..kkkkkk........
+.krrrrrrk.......
+krrwwwwrrk......
+krwkwwkwrk.kkkkk
+krwkwwkwrk.kyyyk
+krrwwwwrrk.kyyyk
+kkkkkkkkkk.kkykk
+krrrrrrrrk..kyk.
+krrrrrrrrk..kyk.
+.kbbbbbbbbk.kyk.
+.kbbbbbbbbk.kyk.
+kyyyyyyyyk..kyk.
+kyyyyyyyyk..kkk.
+kggggggggk......
+kggggggggk......
+kkkkkkkkkk......

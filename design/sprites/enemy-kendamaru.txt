@@ -1,0 +1,25 @@
+name: けんだまる
+palette:
+k #1E1B18 りんかく・目
+r #D9482B 朱の 玉
+R #A63A2B 玉の かげ
+l #F2917C 玉の ひかり
+t #D9A65B 木の けん
+d #A8763A 木の かげ
+grid:
+.....kkkkkk.....
+....krrrrrrk....
+...krlrrrrrRk...
+...krkkrrkkRk.r.
+...krkkrrkkRkr.r
+...krrrrrrrRk..r
+....krrrrRRk...r
+kk...kkkkkk...kk
+ktk...kttk...ktk
+kttkkkkttkkkktdk
+kttttttttttttddk
+kttkkkkttkkkktdk
+ktk...kttk...kdk
+kk....ktdk....kk
+.....ktttdk.....
+.....kkkkkk.....
