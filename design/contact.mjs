@@ -44,6 +44,15 @@ const AREAS = {
       'ramunebin', 'omensan', 'karakorogeta', 'hanabidon', 'akaposuto', 'ooatari', 'matsuribayashi',
     ],
   },
+  area4: {
+    title: 'エリア4　うみかぜの浜（盛夏）',
+    scene: 'linear-gradient(#8FD0F2 0 80%, #EFE4C3 80% 100%)',
+    sceneLabel: '海の 空と 砂',
+    ids: [
+      'kirisuika', 'himawarin', 'chokigani', 'pakupakugai', 'yurakurage', 'minminzemi', 'mugiwarabou',
+      'ukiwakka', 'hokakebune', 'pikatoudai', 'zabunami', 'takotsubo', 'tamatebako', 'nyuudou',
+    ],
+  },
 };
 
 const names = Object.fromEntries(listSprites().map((s) => [s.id, s.name]));

@@ -19,3 +19,10 @@
   border-radius: 24px;
   background: var(--color-white);
 }
+
+/* 短いスマホの画面では 上に よせて、窓の 下の ボタンまで 見せる（文字が 大きいとき） */
+@media (max-height: 765px) {
+  [data-screen='phone'] .backdrop {
+    padding-top: 72px;
+  }
+}

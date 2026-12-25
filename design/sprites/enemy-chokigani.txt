@@ -1,0 +1,23 @@
+name: ちょきがに
+palette:
+k #1E1B18 りんかく・目
+r #D9482B こうら
+R #A63D2F こうらの かげ
+l #F2998A ひかり
+grid:
+.kk..k....k..kk.
+krrkkrk..krkkrrk
+krrkrrk..krrkrrk
+krrrrrk..krrrrrk
+.krrrk....krrrk.
+..krk.kk.kk.krk.
+..krk.kk.kk.krk.
+..krkkkkkkkkkrk.
+.kkrllrrrrrrrkk.
+krllrrrrrrrrrrRk
+krlrrrrrrrrrrrRk
+krrrrrrrrrrrrRRk
+.kkrRRRRRRRRRkk.
+.k.kkkkkkkkkk.k.
+k.k.k.k..k.k.k.k
+k...k......k...k

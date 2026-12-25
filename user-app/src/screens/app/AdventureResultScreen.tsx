@@ -3,12 +3,12 @@ import resultBg from '../../assets/scene/result-bg.svg';
 import pointIcon from '../../assets/icon/point-small.svg';
 import stepsIcon from '../../assets/icon/steps-on-dark.svg';
 import swordIcon from '../../assets/icon/sword.svg';
+import heroStand from '../../assets/sprite/hero.svg';
 import { Button } from '../../components/Button';
 import { EnemySprite } from '../../components/EnemySprite';
 import { FitScene, Place } from '../../components/FitScene';
 import { GameWindow } from '../../components/GameWindow';
 import { Hanamaru } from '../../components/Hanamaru';
-import { Hero } from '../../components/Hero';
 import { ItemSprite } from '../../components/ItemSprite';
 import { Screen } from '../../components/Screen';
 import { StageScene, stageBackground } from '../../components/StageScene';
@@ -20,6 +20,7 @@ import { useReducedMotion, useSkipOnTouch } from '../../flow/usePreferences';
 import { battlePlan, listDelay, pointsAt } from '../../lib/battle';
 import { ENEMY_NAMES, resultNotes } from '../../lib/game';
 import { formatSteps } from '../../lib/health';
+import { dressedHero } from '../../lib/heroLook';
 import { itemCounts, playOf } from '../../lib/play';
 import { playSound, playSounds } from '../../lib/sound';
 import { finishAdventure } from '../../lib/store';
@@ -134,10 +135,10 @@ export function AdventureResultScreen() {
             bg={stageBackground(stage, resultBg, BG_OFFSET_Y)}
             paused={walking}
           />
-          {plan && <BattleScene plan={plan} t={t} instant={instant} look={look} />}
+          {plan && <BattleScene plan={plan} t={t} instant={instant} />}
           {!plan && (
             <Place x={156.5} y={120}>
-              <Hero pose="stand" look={look} />
+              <img src={dressedHero('stand', look) ?? heroStand} alt="" />
             </Place>
           )}
         </FitScene>

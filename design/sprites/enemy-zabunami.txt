@@ -1,0 +1,24 @@
+name: ざぶなみ
+palette:
+k #1E1B18 りんかく・目
+B #3D7FCC 波
+b #8FD0F2 波の ひかり
+N #2C5E9E 波の かげ
+w #FFFFFF あわ
+grid:
+.....kkkkkk.....
+...kkwwwwwwkk...
+..kwwwbbbbwwwk..
+.kwwbbBBBBBbwwk.
+.kwbBBkkkkBBbwk.
+kwwbBk....kBBbwk
+kwwbk..kk..kBbwk
+kwbwk.kwwk.kBBbk
+.kwwkkwbwk.kBBbk
+..kkwwbBk..kBBbk
+...kkkkk..kBBBBk
+..kkk..kkkBBBBNk
+.kwwwkkbkkBBkkNk
+kwbbwwbBkkBBkkNk
+kbBBbbBBBBBBBNNk
+kkkkkkkkkkkkkkkk

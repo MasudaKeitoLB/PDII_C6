@@ -3,13 +3,13 @@ import homeBg from '../../assets/scene/home-bg.svg';
 import homeBgXlarge from '../../assets/scene/home-bg-xlarge.svg';
 import pointIcon from '../../assets/icon/point.svg';
 import starIcon from '../../assets/icon/star.svg';
+import hero from '../../assets/sprite/hero.svg';
 import { Button } from '../../components/Button';
 import { EnemyMotion } from '../../components/EnemyMotion';
 import { EnemySprite } from '../../components/EnemySprite';
 import { ExpBar } from '../../components/ExpBar';
 import { FitScene, Place } from '../../components/FitScene';
 import { GameWindow } from '../../components/GameWindow';
-import { Hero } from '../../components/Hero';
 import { HpBar } from '../../components/HpBar';
 import { ProgressBar } from '../../components/ProgressBar';
 import { Screen } from '../../components/Screen';
@@ -24,9 +24,11 @@ import { enemySprite } from '../../data/enemySprites';
 import { stagePlaceAt } from '../../data/stages';
 import { ENEMY_NAMES, bossAt, enemyDef, levelProgress, nextEnemyHp, placeName, stepsToNextLevel, upcomingEnemy } from '../../lib/game';
 import { formatSteps } from '../../lib/health';
+import { dressedHero } from '../../lib/heroLook';
 import { SCENE_WIDTH, SKY_CROP, homeSceneHeight, numberEm } from '../../lib/homeFit';
 import { playOf, pointBalance } from '../../lib/play';
 import type { EnemyId } from '../../lib/types';
+import { TutorialInvite } from '../quest/TutorialInvite';
 import s from './app.module.css';
 
 /** 次に会う敵の 場面の中の位置（左はし）。足もとは 道の上 y=254 にそろえる */
@@ -113,6 +115,7 @@ export function HomeScreen() {
     <Screen
       title="ホーム（冒険）"
       tab="adventure"
+      overlay={<TutorialInvite />}
       scene={
         <FitScene width={SCENE_WIDTH} height={sceneHeight} cropTop={fit === 'full' ? 0 : SKY_CROP}>
           {/* 歩いている 間は 歩きスマホ防止の 下に なるので、目じるしを 押せなくし、動きも 止める */}
@@ -151,9 +154,7 @@ export function HomeScreen() {
             )}
           </Place>
           <Place x={67} y={170 + shift}>
-            <div data-hero>
-              <Hero pose="stand" look={playOf(user).look} />
-            </div>
+            <img src={dressedHero('stand', playOf(user).look) ?? hero} alt="" data-hero />
           </Place>
           {/* 次の敵は その敵の 動きの型で 小さく 動く（画面は ゆらさない。動きを へらすときは 止まる） */}
           <Place x={enemyX} y={enemyFootY - enemyHeight}>

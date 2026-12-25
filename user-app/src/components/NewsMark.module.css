@@ -1,0 +1,17 @@
+/* もらえるものが ある しるし：金の 丸に 墨の ふち。動かさない・数を 出さない（せかさない） */
+.mark {
+  position: absolute;
+  top: -3px;
+  right: -7px;
+  width: 14px;
+  height: 14px;
+  border: 2.5px solid var(--color-sumi);
+  border-radius: 50%;
+  background: var(--color-gold);
+}
+
+.host {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+}

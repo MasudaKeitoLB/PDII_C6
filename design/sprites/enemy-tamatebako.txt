@@ -1,0 +1,25 @@
+name: たまてばこ
+palette:
+k #1E1B18 りんかく・目
+N #4A3F70 うるし
+y #FFC53D 金の もよう
+r #D9482B ひも
+R #A63D2F ひもの かげ
+w #F4F7FB けむり
+grid:
+.kkkk..kkkk..ww.
+krrrrkkrrrrk..ww
+krrRRrrRRrrk.ww.
+.kkrrrrrrkk..ww.
+kkkkkkrrkkkkkwwk
+kNyNNNrRNNNyNNNk
+kyNyNNrRNNyNyNNk
+kNNNNNrRNNNNNNNk
+kkkkkkrrkkkkkkkk
+.kwwwwrRwwwwwwk.
+.kwkkwrRwkkwwwk.
+.kwkkwrRwkkwwwk.
+.kkkkkrrkkkkkkk.
+.kNNNNrRNNNNNNk.
+.kyyyyrRyyyyyyk.
+.kkkkkkkkkkkkkk.

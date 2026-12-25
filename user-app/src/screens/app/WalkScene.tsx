@@ -9,12 +9,16 @@ import { STRIP_HEIGHT, STRIP_WIDTH, walkSceneLook } from '../../data/walkStrips'
 import { useAppState } from '../../flow/AppState';
 import { useReducedMotion } from '../../flow/usePreferences';
 import { segmentAt } from '../../lib/game';
+import { dressedHero } from '../../lib/heroLook';
+import { playOf } from '../../lib/play';
 import s from './walkScene.module.css';
 
 /** 止まりはじめてから 流れが 止まるまで（ミリ秒）。ロックが 外れる（2.5秒）より 早く 止める */
 const SLOW_DOWN_MS = 1000;
 /** 歩く 1コマの 長さ（秒）。4コマで 0.8秒（1秒に 約2.5歩）。CSS の walk-frame と そろえる */
 const FRAME_SEC = 0.2;
+/** 着がえた ときの 歩く 4コマ（HERO_WALK と 同じ 順） */
+const WALK_FRAMES = ['walk1', 'walk2', 'walk3', 'walk4'] as const;
 /** 場面の 高さと、道の帯の 土の 上はし（主人公の 足もと） */
 const SCENE_HEIGHT = 190;
 const GROUND_Y = 165;
@@ -39,6 +43,8 @@ export function WalkScene() {
   const reduced = useReducedMotion();
   const area = user ? segmentAt(user.game.pos).area : 1;
   const look = walkSceneLook(area);
+  // 主人公が 着ている もの（着がえが 無ければ 今の 絵の まま）
+  const wear = user ? playOf(user).look : null;
   // いまいる エリアの 空の色と 遠景（絵が 無ければ 今の home-bg を つないで 流す）
   const { stage, phase } = stagePlaceAt(user?.game.pos ?? 0);
   const sky = stageSky(stage, phase);
@@ -128,12 +134,12 @@ export function WalkScene() {
         {HERO_WALK ? (
           HERO_WALK.map((src, i) => (
             // i 番目の コマが 0.2×i 秒から 見えるよう、はじめを ずらす
-            <img key={i} className={s.frame} src={src} alt="" data-walk-anim="hero" style={{ animationDelay: `${(-((4 - i) % 4) * FRAME_SEC).toFixed(2)}s` }} />
+            <img key={i} className={s.frame} src={dressedHero(WALK_FRAMES[i], wear) ?? src} alt="" data-walk-anim="hero" style={{ animationDelay: `${(-((4 - i) % 4) * FRAME_SEC).toFixed(2)}s` }} />
           ))
         ) : (
-          <img className={s.bob} src={hero} alt="" data-walk-anim="hero" />
+          <img className={s.bob} src={dressedHero('stand', wear) ?? hero} alt="" data-walk-anim="hero" />
         )}
-        <img className={s.stand} src={hero} alt="" />
+        <img className={s.stand} src={dressedHero('stand', wear) ?? hero} alt="" />
       </div>
     </div>
   );

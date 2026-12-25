@@ -9,7 +9,7 @@
 | `sprites/enemy-<id>.txt` | 絵のもと（1体 1ファイル）。文字の マス目と 色の 表 |
 | `build-sprites.mjs` | 絵のもと → `user-app/src/assets/sprite/enemy-<id>.svg` |
 | `contact.mjs` | 一覧の 画像（コンタクトシート）→ `contact/<エリア>.png` |
-| `contact/area1.png` | エリア1の 14体の 一覧（白い 背景と 場面の 色、実際の 大きさと 3倍） |
+| `contact/area1.png`〜`area4.png` | エリアごとの 14体の 一覧（白い 背景と 場面の 色、実際の 大きさと 3倍） |
 
 ## 絵のもとの 書き方
 
@@ -54,3 +54,12 @@ node design/contact.mjs                 # 一覧の 画像を 作る
 | `contact-stages.mjs` | 一覧 `contact/stages.png`（主人公・あまぐも・文字の枠を 重ねた 見本、遠景は 2回ならべ、ギミックは 4倍） |
 
 `node design/build-stages.mjs` / `node design/build-fx.mjs` / `node design/contact-stages.mjs`
+
+## アイコン（タブと 入口の 行）
+
+`node design/build-icons.mjs` … 14×14マス・1マス 2px の 絵を `icon/tab-treasure.svg`・`tab-together.svg`・`menu-*.svg` に する。色は 今の `tab-*.svg` と 同じ 6色だけ。
+
+## ものと 着がえの 絵
+
+SVG の ファイルには せず、マス目の まま アプリに 入れている（`user-app/src/data/itemPixels.ts` と `heroPixels.ts`）。
+主人公の コマ（`hero*.svg`）を 描きなおした ときは、`heroPixels.ts` の `HERO_FRAMES` も 同じに する（ちがうと `npm test` が 落ちる）。

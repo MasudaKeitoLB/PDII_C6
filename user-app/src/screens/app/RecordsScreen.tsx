@@ -7,6 +7,7 @@ import { RowButton } from '../../components/RowButton';
 import { Heading, Screen } from '../../components/Screen';
 import { SegmentedControl } from '../../components/SegmentedControl';
 import { useAppState, useUser } from '../../flow/AppState';
+import { useNews } from '../../flow/useNews';
 import { dayKey, formatMonthDay, lastDays, now } from '../../lib/dates';
 import { averageSteps, reachedOn } from '../../lib/goalDays';
 import { caloriesKcal, distanceKm, formatKcal, formatKm, formatSteps } from '../../lib/health';
@@ -22,6 +23,7 @@ type Period = 'week' | 'month';
 export function RecordsScreen({ period }: { period: Period }) {
   const { navigate } = useAppState();
   const user = useUser();
+  const news = useNews();
   const today = now();
   const dates = lastDays(today, period === 'week' ? 7 : 30);
   const days = dates.map((date) => ({ date, steps: user.days[dayKey(date)] ?? 0, reached: reachedOn(user, dayKey(date)) }));
@@ -79,7 +81,7 @@ export function RecordsScreen({ period }: { period: Period }) {
       </section>
       <div className={s.links}>
         <RowButton icon={<img src={flagIcon} alt="" />} label="毎日の スタンプ" onClick={() => navigate('records-stamps')} />
-        <RowButton icon={<img src={starIcon} alt="" />} label="称号" onClick={() => navigate('records-titles')} />
+        <RowButton icon={<img src={starIcon} alt="" />} label="称号" value={news.records ? '新しい' : undefined} onClick={() => navigate('records-titles')} />
         <RowButton icon={<img src={stepsIcon} alt="" />} label="歩く力の 記録" onClick={() => navigate('records-walktest')} />
       </div>
     </Screen>

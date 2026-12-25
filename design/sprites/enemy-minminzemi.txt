@@ -1,0 +1,25 @@
+name: みんみんぜみ
+palette:
+k #1E1B18 りんかく・目
+m #3E6B4A 体
+h #6E9A5A 体の もよう
+b #BFE3F5 はね
+B #7FB4D4 はねの すじ
+w #FFFFFF ひかり
+grid:
+.....kkkkkk.....
+.kk.kmhmmhmk.kk.
+.kkkkmmmmmmkkkk.
+..kkmmhmmhmmkk..
+...kkkkkkkkkk...
+..kbkmhmmhmkbk..
+..kbbkmhhmkbbk..
+.kbwbkmmmmkbwbk.
+.kbbBbkkkkbBbbk.
+kbwbBbkhmkbBbwbk
+kbbBbbkmmkbbBbbk
+kbbBbk.kk.kbBbbk
+kbBbbk.kk.kbbBbk
+kbbbk...k..kbbbk
+.kkk.......kkk..
+................

@@ -6,8 +6,9 @@ import { Hero } from '../../components/Hero';
 import { HpBar } from '../../components/HpBar';
 import { AREAS } from '../../data/areas';
 import { enemySprite } from '../../data/enemySprites';
+import { useUser } from '../../flow/AppState';
 import { eventAt, heroPoseAt, hpAt, roundPhase, type BattlePlan, type BattleRound } from '../../lib/battle';
-import type { Look } from '../../lib/play';
+import { playOf } from '../../lib/play';
 import s from './battle.module.css';
 
 /** 場面（393×235）の中の 位置。主人公は 左、敵は 右に 出る。足もとは 道の上 */
@@ -43,8 +44,6 @@ interface BattleSceneProps {
   t: number;
   /** 動きを へらす・画面を さわった：おわりの 形を すぐ出す */
   instant: boolean;
-  /** 主人公が 着ている もの */
-  look?: Look;
 }
 
 /**
@@ -53,7 +52,8 @@ interface BattleSceneProps {
  * 敵・バー・数字は はじめから 置いておき、時計の t から 決めた data-phase で 見た目だけを 動かす。
  * 文字（たおした数・ポイント）は まどの中に あるので、場面は 読み上げない
  */
-export function BattleScene({ plan, t, instant, look }: BattleSceneProps) {
+export function BattleScene({ plan, t, instant }: BattleSceneProps) {
+  const { look } = playOf(useUser());
   const done = t >= plan.total;
   const pose = heroPoseAt(plan, t);
   const area = eventAt(plan, t, 'area');

@@ -1,25 +1,21 @@
-import { itemDef, type ItemSlot } from '../data/items';
+import { hiddenArt, itemArt } from '../data/itemPixels';
+import { PixelSprite } from './StageGimmicks';
 
-/** 仮の 形（絵の 担当の ものが 来たら 置きかえる）：着ける所ごとの 形と、出やすさごとの 色 */
-const SHAPE: Record<ItemSlot, string> = {
-  hat: 'M12 8H28V20H36V28H4V20H12Z',
-  cloth: 'M12 8H28L38 16L32 22V34H8V22L2 16Z',
-  tool: 'M18 4H26V10H22V36H16V10H18Z',
-  charm: 'M14 8H26L34 16V26L26 34H14L6 26V16Z',
-};
-const COLOR = { 1: 'var(--color-bar)', 2: 'var(--color-navy-2)', 3: 'var(--color-gold)' } as const;
+interface ItemSpriteProps {
+  /** ものの id（data/items.ts）。知らない id は 小さな ふくろの 絵に なる */
+  id: string;
+  /** はばと 高さ（px） */
+  size: number;
+  /** まだ 持っていない とき：黒い 影では なく、うすい 色の 形だけ 見せる */
+  hidden?: boolean;
+}
 
-/** 手に入る ものの 絵。hidden は まだ 持っていないときの うすい 形。名前は となりの 文字で 伝える */
-export function ItemSprite({ id, size, hidden = false }: { id: string; size: number; hidden?: boolean }) {
-  const item = itemDef(id);
+/** 手に入る ものの ドット絵。かざりなので 読み上げない（名前は まわりの文で 伝える） */
+export function ItemSprite({ id, size, hidden = false }: ItemSpriteProps) {
+  const art = itemArt(id);
   return (
-    <svg width={size} height={size} viewBox="0 0 40 40" aria-hidden="true" data-item={id} style={{ display: 'block' }}>
-      <path
-        d={SHAPE[item?.slot ?? 'charm']}
-        fill={hidden ? 'var(--color-track)' : COLOR[item?.rarity ?? 1]}
-        stroke={hidden ? 'none' : 'var(--color-sumi)'}
-        strokeWidth={2}
-      />
-    </svg>
+    <span aria-hidden="true" data-item={id} data-hidden={hidden || undefined} style={{ display: 'block', flex: 'none', width: size, height: size }}>
+      <PixelSprite art={hidden ? hiddenArt(art) : art} style={{ width: size, height: size }} />
+    </span>
   );
 }
