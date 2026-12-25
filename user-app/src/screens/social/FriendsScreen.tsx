@@ -76,7 +76,7 @@ export function FriendsScreen() {
         <Lead>知っている人なら「つながる」を 押してください</Lead>
         <Note className={s.gapNote}>ことわっても 相手には 知らせません</Note>
         <div className={s.rows}>
-          <RowButton icon={<Mark>止</Mark>} label="受け取らないように する" onClick={() => go({ at: 'person', person })} />
+          <RowButton icon={<Mark>止</Mark>} label="もう 受け取らない" onClick={() => go({ at: 'person', person })} />
         </div>
       </SocialScreen>
     );
@@ -100,7 +100,7 @@ export function FriendsScreen() {
         title="ともだち"
         onBack={back}
         footer={
-          <Button disabled={view.busy} onClick={() => act('number', { p_action: 'create' })}>
+          <Button className={s.wide} disabled={view.busy} onClick={() => act('number', { p_action: 'create' })}>
             ともだち番号を 作る
           </Button>
         }

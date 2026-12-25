@@ -58,7 +58,7 @@ export function TogetherScreen() {
       mark="歩"
       tone={s.toneGold}
       label="いっしょに 歩く会"
-      text={now?.club ? `${clubNameText(now.club.name)}・${now.club.people}人` : 'みんなで てまりを 作る'}
+      text={now?.club ? `${clubNameText(now.club.name)}・${now.club.people}人` : 'みんなで てまり作り'}
       news={now && newTemari(seen, now.club) > 0 ? 'てまりが できました' : undefined}
       route="together-community"
     />,

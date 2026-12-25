@@ -92,7 +92,7 @@ function ClubTop({ view, club, go, onBack }: { view: ReadyView; club: Club; go: 
       view={view}
       title={name}
       onBack={onBack}
-      footer={need > 0 ? <Button onClick={() => go({ at: 'number' })}>会の 番号を 見せる</Button> : <Button onClick={() => go({ at: 'thank' })}>みんなに ありがとう</Button>}
+      footer={need > 0 ? <Button className={s.wide} onClick={() => go({ at: 'number' })}>会の 番号を 見せる</Button> : <Button className={s.wide} onClick={() => go({ at: 'thank' })}>みんなに ありがとう</Button>}
       overlay={
         leaving && (
           <Dialog label="会を ぬける 確認" onClose={() => setLeaving(false)}>
@@ -397,7 +397,7 @@ export function CommunityScreen() {
           <ChoiceGroup
             label="だれが 入れますか"
             options={[
-              { value: 'code', label: '番号を 教えた人だけ' },
+              { value: 'code', label: '番号を 知る人だけ' },
               { value: 'open', label: 'だれでも' },
             ]}
             value={draft.open === null ? null : draft.open ? 'open' : 'code'}
@@ -432,7 +432,7 @@ export function CommunityScreen() {
       >
         <Heading>{clubNameText(draft.name)}を 作りますか？</Heading>
         <Note className={s.gapNote}>
-          {goalNote(draft.goal)}・{draft.open ? 'だれでも 入れる' : '番号を 教えた人だけ'}
+          {goalNote(draft.goal)}・{draft.open ? 'だれでも 入れる' : '番号を 知る人だけ'}
         </Note>
         <ActMessage>{message}</ActMessage>
         {terms(0)}

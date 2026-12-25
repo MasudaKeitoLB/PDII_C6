@@ -41,7 +41,7 @@ export function SendThanks({ view, to, onBack, onDone, onMore }: SendThanksProps
           <>
             <Button onClick={onDone}>おわる</Button>
             {onMore && home.thanksLeft > 0 && (
-              <Button variant="secondary" onClick={onMore}>
+              <Button variant="secondary" className={s.wide} onClick={onMore}>
                 ほかの人にも 送る
               </Button>
             )}
@@ -174,7 +174,7 @@ export function PersonPanel({ view, person, onBack, backLabel }: PersonPanelProp
           setStep('main');
         }}
         footer={
-          <Button disabled={!reason || view.busy} onClick={() => reason && block(reason)}>
+          <Button className={s.wide} disabled={!reason || view.busy} onClick={() => reason && block(reason)}>
             {view.busy ? '送っています…' : '知らせて 受け取らない'}
           </Button>
         }
@@ -196,7 +196,7 @@ export function PersonPanel({ view, person, onBack, backLabel }: PersonPanelProp
       title={`${person.nickname}さん`}
       onBack={onBack}
       backLabel={backLabel}
-      footer={canThank ? <Button onClick={() => setStep('thank')}>ありがとうを 送る</Button> : undefined}
+      footer={canThank ? <Button className={s.wide} onClick={() => setStep('thank')}>ありがとうを 送る</Button> : undefined}
       overlay={
         asking && (
           <Dialog label={asking === 'remove' ? 'ともだちを やめる 確認' : '受け取らないように する 確認'} onClose={() => setAsking(null)}>
@@ -208,7 +208,7 @@ export function PersonPanel({ view, person, onBack, backLabel }: PersonPanelProp
                 </>
               ) : (
                 <>
-                  <p className={s.confirmTitle}>{person.nickname}さんからは 受け取らないように しますか？</p>
+                  <p className={s.confirmTitle}>{person.nickname}さんからは もう 受け取らないように しますか？</p>
                   <p className={s.confirmText}>申しこみも ありがとうも とどかなく なります。相手には 知らせません</p>
                 </>
               )}
@@ -242,7 +242,7 @@ export function PersonPanel({ view, person, onBack, backLabel }: PersonPanelProp
       <ActMessage>{message}</ActMessage>
       <div className={s.rows}>
         {isFriend && <RowButton icon={<Mark>別</Mark>} label="ともだちを やめる" onClick={() => setAsking('remove')} />}
-        <RowButton icon={<Mark>止</Mark>} label="受け取らないように する" onClick={() => setAsking('block')} />
+        <RowButton icon={<Mark>止</Mark>} label="もう 受け取らない" onClick={() => setAsking('block')} />
       </div>
       <Note className={s.gapNote}>どちらも 相手には 知らせません</Note>
     </SocialScreen>
