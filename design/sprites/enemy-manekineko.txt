@@ -1,0 +1,24 @@
+name: まねきねこ
+palette:
+k #1E1B18 りんかく・目
+w #FFFFFF 白い 毛
+s #D5DAE8 毛の かげ
+r #D9482B 耳・首わ
+y #FFC53D 金の すず・小ばん
+grid:
+.kkk.kk.....kk..
+kwwwkkrk...krk..
+kwwwkwwkkkkwwk..
+kkwkkwwwwwwwsk..
+.kwwkwkwwwkwsk..
+.kwwkwkwwwkwsk..
+.kwwkwwwrwwwsk..
+..kwwkwwwwwsk...
+..kwwkrryyrrk...
+..kwwwwwyywwsk..
+...kwwwkkkwwsk..
+...kwwkyyykwsk..
+..kwwwkyyykwwsk.
+..kwwwkyyykwwsk.
+..kwwwwkkkwwssk.
+..kkkkkkkkkkkkk.

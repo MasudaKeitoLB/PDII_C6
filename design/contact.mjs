@@ -53,6 +53,21 @@ const AREAS = {
       'ukiwakka', 'hokakebune', 'pikatoudai', 'zabunami', 'takotsubo', 'tamatebako', 'nyuudou',
     ],
   },
+  area7: {
+    title: 'エリア7　めぐりの丘（四季の終章）',
+    scene: 'linear-gradient(#C9B6E4 0, #FBF6EA 80%, #6CC04A 80% 100%)',
+    sceneLabel: 'ふじ色の かすみと 丘',
+    ids: [
+      'kururigoma', 'agedako', 'kendamaru', 'orizuru', 'darumaotoshi', 'karutafuda', 'oibane',
+      'itodenwa', 'sainome', 'kokeshisan', 'itomakimaki', 'okiagariko', 'manekineko', 'motsuredama',
+    ],
+  },
+  end: {
+    title: 'エンド　年こしの峠（裏ボス）',
+    scene: 'linear-gradient(#0F1530 0, #2D3A6B 80%, #DDE4F7 80% 100%)',
+    sceneLabel: '年こしの 夜と 雪',
+    ids: ['oomisoka', 'hatsuhinode'],
+  },
 };
 
 const names = Object.fromEntries(listSprites().map((s) => [s.id, s.name]));

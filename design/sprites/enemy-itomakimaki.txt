@@ -1,0 +1,25 @@
+name: いとまきまき
+palette:
+k #1E1B18 りんかく・目
+t #D9A65B 木の つば
+d #A8763A 木の かげ
+l #B79BDC ふじ色の 糸
+p #8B6BB8 糸の すじ
+q #6A4C96 糸の かげ
+grid:
+.kkkkkkkkkkkkkk.
+.kttttttttttddk.
+.kkkkkkkkkkkkkk.
+...kllllllppk...
+..kppppppppqqk..
+..kllllllllppk..
+..kllkkllkkppkq.
+..kppkkppkkqqk.q
+..kllllllllppk.q
+..kppppppppqqkq.
+..kllllllllpqk..
+..kppppppppqqk..
+...kllllllppk...
+.kkkkkkkkkkkkkk.
+.kttttttttttddk.
+.kkkkkkkkkkkkkk.
