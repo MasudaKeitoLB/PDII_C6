@@ -10,12 +10,29 @@ import { addDays, clockCorrection, correctClock, dayKey, now } from './dates.ts'
 import { callRpc } from './server.ts';
 import { serverConfig } from './serverConfig.ts';
 import { newToken } from './ids.ts';
+import { normalizeName } from './names.ts';
 import { nextBase, nextDelay, takeBatch, type OutboxItem } from './outbox.ts';
-import { adoptServerGoal, adoptServerUser, catchUpOwnSteps, findUser, getStore, markReceived, mergeServerUser, removeAppUser, settleChange } from './store.ts';
+import {
+  adoptServerGoal,
+  adoptServerUser,
+  alignOwnDays,
+  catchUpOwnSteps,
+  findSameUsers,
+  findUser,
+  getStore,
+  joinUsers,
+  loginAs,
+  markReceived,
+  mergeServerUser,
+  removeAppUser,
+  setShare,
+  settleChange,
+} from './store.ts';
 import {
   adoptAccount,
   ackSent,
   clearSyncWarning,
+  currentId,
   getAccount,
   getDeviceId,
   getSyncData,
@@ -23,8 +40,12 @@ import {
   hasPendingProfile,
   hasPendingShare,
   isUuid,
+  joinAccount,
+  joinWhenFound,
   markRegistered,
   moveDay,
+  noteOlder,
+  noteServerName,
   noteServerTime,
   onQueued,
   reconcileDays,
@@ -37,11 +58,13 @@ import {
   trackProfile,
   trackRegister,
   trackShare,
+  type Account,
 } from './syncQueue.ts';
 import {
   birthdayText,
   compareGame,
   isLater,
+  lostDays,
   mineOf,
   parsePulled,
   parseServerGoal,
@@ -69,6 +92,8 @@ interface RpcStatus {
   user?: unknown;
   stepsTotal?: unknown;
   now?: unknown;
+  /** 同じ お名前・誕生日・文字で、先に 登録した 記録が あるか（H-02）。前の版の サーバーは 返さない */
+  hasOlder?: unknown;
 }
 
 let started = false;
@@ -168,6 +193,7 @@ function pushed(userId: string, batch: OutboxItem[], reply: RpcStatus): void {
       if (refused.has(i)) moveRefusedDay(userId, body.date, body.at);
     } else if (body.type !== 'game') {
       settleChange(userId, body, refused.has(i) ? null : (reply.received_at ?? body.changedAt));
+      if (body.type === 'profile' && !refused.has(i)) noteServerName(userId, body.profile.name);
     }
   });
   if (skipped > 0) {
@@ -252,20 +278,27 @@ function localSide(userId: string, asked: AppUser | null): LocalSide {
 /**
  * サーバーの 記録を 取りに行き、この端末の 記録に 合わせる：ほかの端末で 歩いた分（冒険も 進む）、ほかの端末で 変えた
  * 見せる相手・プロフィール・目標、管理者が 変えた 目標・担当（H-03・M-19）。何度 取りこんでも 同じ結果に なる。
- * 失敗しても 送る処理には 響かせない（関数が まだ サーバーに 入っていない ときは 目標だけを 取りに行く）
+ * サーバーと 話せなかったら false。失敗しても 送る処理には 響かせない（関数が まだ サーバーに 入っていない ときは 目標だけを 取りに行く）
  */
-async function pullUser(userId: string): Promise<void> {
+async function pullUser(userId: string): Promise<boolean> {
   const account = getAccount(userId);
-  if (!account || account.state !== 'active' || !account.registered) return;
+  if (!account || account.state !== 'active' || !account.registered) return true;
   const asked = findUser(userId);
   const res = await callRpc<RpcStatus>('hoho_pull_user', { p_token: account.token });
-  if (!res.ok && res.reason !== 'http') return;
+  // 関数が ない（404）ときだけ、前の版の サーバーとみる
+  if (!res.ok && res.status !== 404) return false;
   if (res.ok && res.data.status === 'invalid_token') {
     setAccountState(userId, 'invalid', account.token);
-    return;
+    return true;
   }
+  // 待っている間に べつの記録に まとめた（H-02）
+  if (currentId(userId) !== userId) return true;
   const pulled = res.ok && res.data.status === 'ok' ? parsePulled(res.data.user, res.data.stepsTotal) : null;
-  if (!res.ok || !pulled || pulled.userId !== userId) return pullGoal(userId);
+  if (!res.ok || !pulled || pulled.userId !== userId) {
+    noteOlder(userId, false);
+    await pullGoal(userId);
+    return true;
+  }
   learnClock(res.data.now);
   if (typeof res.data.now === 'string') noteServerTime(userId, res.data.now);
   const side = localSide(userId, asked);
@@ -273,8 +306,13 @@ async function pullUser(userId: string): Promise<void> {
   const merged = mergeServerUser(pulled, side);
   if (merged) resendMissing(merged, pulled, side);
   clearSyncWarning(userId);
+  noteServerName(userId, pulled.profile.name);
   // 目標を いつ 変えたかを 返さない 前の版の サーバー
   if (pulled.goalChangedAt === undefined) await pullGoal(userId);
+  noteOlder(userId, res.data.hasOlder === true);
+  // 入りなおした人は、聞かずに まとめる
+  if (getAccount(userId)?.older === 'join') await joinOlder(userId);
+  return true;
 }
 
 /** この端末で 変えたのに サーバーに 届いていなかった ものを 送りなおす（同じ変更は 1回だけ） */
@@ -314,12 +352,15 @@ export async function flush(): Promise<void> {
   let failed = false;
   const pull = pullRequested;
   pullRequested = false;
+  // 登録した すぐあと（先に 登録した 記録が あるか まだ わからない）と、サーバーが 受けとらなかった ものが ある ときは、いつでも 取りに行く
+  const mustPull = (a: Account | null) => a?.lastSyncWarning || a?.older === undefined || a.older === 'join';
   try {
+    finishJoins();
     for (const userId of Object.keys(getSyncData().accounts)) {
       if (!(await flushAccount(userId))) failed = true;
       else if (getAccount(userId)?.leaving) {
         if (!(await finishLogout(userId))) failed = true;
-      } else if (pull || getAccount(userId)?.lastSyncWarning) await pullUser(userId).catch(() => undefined);
+      } else if (pull || mustPull(getAccount(userId))) await pullUser(userId).catch(() => undefined);
     }
   } catch (e) {
     // 思わぬ失敗（保存できない など）でも 止めずに あとで やりなおす
@@ -418,12 +459,28 @@ async function finishLogout(userId: string): Promise<boolean> {
   const stay = async () => {
     setLeaving(userId, false);
     const user = findUser(userId);
-    if (user) await reconnectAfterLocalLogin(user, { name: user.name, birthday: user.birthday, letter: user.letter });
+    if (user) await reconnectAfterLocalLogin(user, credentialsOf(user));
     return true;
   };
+  /** 送りおえて、いつでも 片づけられる人 */
+  const ready = () => {
+    const a = getAccount(userId);
+    return a?.state === 'active' && a.registered && !getSyncData().outbox.some((x) => x.userId === userId) ? a : null;
+  };
   if (loggedIn()) return stay();
-  const account = getAccount(userId);
-  if (!account || account.state !== 'active' || !account.registered || getSyncData().outbox.some((x) => x.userId === userId)) return true;
+  if (currentId(userId) !== userId) {
+    // べつの記録に まとめた人（H-02）。歩いた分は もう うつしてあるので、登録が 通っていなければ そのまま 消す
+    if (getAccount(userId)?.state !== 'active') removeAccount(userId);
+  } else if (ready()) {
+    // つぎに 入ると、先に 登録した 記録に つながる。「ちがう人です」と 答えた人の 記録は、もう 取りもどせないので 消さない
+    if (ready()?.older === 'apart') return true;
+    // 消す前に、歩いた分が ぜんぶ 届いているかと、先に 登録した 記録が ないかを 確かめる。あれば まとめてから 片づける（H-02）
+    if (!(await pullUser(userId))) return false;
+    if (loggedIn()) return stay();
+    if (getAccount(userId)?.older === 'ask') return (await joinOlder(userId)).status !== 'offline';
+  }
+  const account = ready();
+  if (!account) return true;
   const res = await callRpc<RpcStatus>('hoho_revoke_token', { p_token: account.token });
   if (!res.ok) return false;
   if (loggedIn()) {
@@ -434,6 +491,46 @@ async function finishLogout(userId: string): Promise<boolean> {
   removeAccount(userId);
   removeAppUser(userId);
   return true;
+}
+
+// ---------- 同じ人の 2つの 記録を まとめる（H-02） ----------
+//
+// 前に 登録したことを わすれて もう一度 登録すると、つぎに 入ったとき 先に 登録した 記録に つながり（サーバーの 決まり）、
+// あとから 歩いた分が 見えなくなる。そうなる前に、この端末で 歩いた分を 先の 記録へ まとめる。
+// 登録の ときには「もう います」と 知らせない（文字を 1つずつ ためして 当てられる 穴に なる）。登録が すんだ 本人にだけ、
+// サーバーが hasOlder で 教える
+
+const credentialsOf = (user: AppUser): LoginCredentials => ({ name: user.name, birthday: user.birthday, letter: user.letter });
+
+/** とちゅうで 止まっていたら、つづきを する */
+function finishJoins(): void {
+  for (const id of Object.keys(getSyncData().joined)) if (findUser(id)) joinUsers(id, currentId(id));
+}
+
+/**
+ * この端末に いる 同じ人（from と、お名前・誕生日・文字が ぜんぶ 同じ人）の 記録を userId の 記録に まとめる。
+ * 「ちがう人です」と 答えた人は そのまま
+ */
+function joinSameUsers(userId: string, credentials: LoginCredentials, from?: string): void {
+  const ids = new Set([...(from ? [from] : []), ...findSameUsers(credentials, { includeSamples: false }).map((u) => u.id)]);
+  for (const id of ids) {
+    const other = findUser(id);
+    if (!other || id === userId || getAccount(id)?.older === 'apart') continue;
+    for (const target of ['facility', 'careManager'] as const) {
+      // さいごの 登録で 見せないと 決めていれば、まとめた 記録も 見せない
+      const share = findUser(userId)?.shares[target];
+      if (share?.agreed && !other.shares[target].agreed && isLater(other.shares[target].changedAt, share.changedAt)) setShare(userId, target, false);
+    }
+    joinAccount(id, userId, other.ownDays ?? other.days);
+    joinUsers(id, userId);
+  }
+}
+
+/** 先に 登録した 記録の つづきから はじめる：その 記録に 入り、この端末で 歩いた分を まとめる */
+export async function joinOlder(userId: string): Promise<ServerLoginOutcome> {
+  const user = findUser(userId);
+  if (!user) return { status: 'mismatch' };
+  return loginOnServer({ ...credentialsOf(user), name: getAccount(userId)?.name ?? user.name }, userId);
 }
 
 // ---------- ログイン ----------
@@ -448,9 +545,10 @@ export type ServerLoginOutcome = { status: 'ok' } | { status: 'mismatch' } | { s
 
 /**
  * この端末に 記録が ない人が 入るとき：サーバーに 名前・誕生日（・文字）を 送り、合えば 記録を この端末に 取りこむ。
- * どれが合わなかったかは 返さない（N-13）。まちがいが つづくと サーバーが 待たせる（status: wait）
+ * どれが合わなかったかは 返さない（N-13）。まちがいが つづくと サーバーが 待たせる（status: wait）。
+ * from：この端末に いる この人が 入りなおした とき。サーバーの 記録が べつの ID なら、そちらへ まとめる（H-02）
  */
-export async function loginOnServer(credentials: LoginCredentials): Promise<ServerLoginOutcome> {
+export async function loginOnServer(credentials: LoginCredentials, from?: string): Promise<ServerLoginOutcome> {
   const token = newToken();
   const res = await callRpc<RpcStatus>('hoho_login_user', {
     p_name: credentials.name,
@@ -465,10 +563,21 @@ export async function loginOnServer(credentials: LoginCredentials): Promise<Serv
   const pulled = parsePulled(res.data.user);
   // 形のちがう返事は 使わない（こわれた記録を 端末に 入れない）
   if (!pulled) return { status: 'offline' };
-  adoptAccount(pulled.userId, token, mineOf(pulled.days), { serverAt: latestTime(pulled), name: pulled.profile.name });
-  const adopted = adoptServerUser(pulled, localSide(pulled.userId, null));
+  const { userId } = pulled;
+  const before = findUser(userId);
+  // 送る分の 台帳が なくなっていた（保存が こわれた など）ときは、端末の 表示と サーバーの ちがいから つくりなおす
+  const lost = before !== null && !getSyncData().localDays[userId];
+  const days = lost ? lostDays(before.days, pulled.days, dayKey(addDays(now(), -SINCE_DAYS))) : {};
+  adoptAccount(userId, token, mineOf(pulled.days), { serverAt: latestTime(pulled), name: pulled.profile.name, days });
+  if (lost) alignOwnDays(userId);
+  // 入りなおしの 返事を 待つ間に ログアウトしていたら、記録だけ まとめて 片づける
+  const enter = from === undefined || getStore().sessionUserId === from;
+  adoptServerUser(pulled, localSide(userId, null), false);
+  joinSameUsers(userId, credentials, from);
+  if (enter) loginAs(userId);
+  else if (getStore().sessionUserId !== userId) setLeaving(userId, true);
   // この端末の ゲームのほうが 進んでいれば 送る（サーバーは 進んでいるほうを 残すので、同じでも かまわない）
-  trackGame(adopted);
+  trackGame(findUser(userId)!);
   schedule(0, true);
   return { status: 'ok' };
 }
@@ -476,15 +585,29 @@ export async function loginOnServer(credentials: LoginCredentials): Promise<Serv
 /**
  * この端末にいる人で 入ったあと、サーバーと つながっていない人なら 裏で つなぎなおす。
  * - 合言葉を サーバーが 知らない（invalid）・送る記録が こわれて 合言葉が ない：サーバーで ログインして 取りこみなおす
- * - サーバーに いない人（つながらない設定のときに 登録した人など）：いま 登録する
+ * - サーバーに いない人（つながらない設定のときに 登録した人・サーバーから いなくなった人）：この端末の 記録で いま 登録する
+ * 同じ人の べつの記録が あれば、聞かずに まとめる（H-02）
  */
 export async function reconnectAfterLocalLogin(user: AppUser, credentials: LoginCredentials): Promise<void> {
-  if (serverConfig.status !== 'on' || user.sample || !isUuid(user.id)) return;
+  if (user.sample) return;
+  if (serverConfig.status !== 'on') return joinSameUsers(user.id, credentials);
+  if (!isUuid(user.id)) return;
   const account = getAccount(user.id);
-  if (account && account.state !== 'invalid') return;
-  const result = await loginOnServer(credentials);
-  if (result.status === 'mismatch' && !account) {
-    const latest = findUser(user.id);
-    if (latest) trackRegister(latest);
+  if (account && account.state !== 'invalid') {
+    joinSameUsers(user.id, credentials);
+    if (account.older === 'ask') await joinOlder(user.id);
+    else joinWhenFound(user.id);
+    return;
   }
+  // 「ちがう人です」と 答えた人は、入りなおすと 先に 登録した人に つながってしまう。この端末の中だけで 使う
+  if (account?.older === 'apart') return;
+  // 合言葉が 使えない間に お名前を 変えた人は、サーバーでは まだ 前の お名前
+  const known = account?.name ?? credentials.name;
+  let result = await loginOnServer({ ...credentials, name: known }, user.id);
+  if (result.status === 'mismatch' && normalizeName(known) !== normalizeName(credentials.name)) result = await loginOnServer(credentials, user.id);
+  const latest = findUser(user.id);
+  if (result.status !== 'mismatch' || !latest) return;
+  const lost = !getSyncData().localDays[user.id];
+  trackRegister(latest);
+  if (lost) alignOwnDays(user.id);
 }

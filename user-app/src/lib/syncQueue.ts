@@ -156,6 +156,13 @@ function tracked(userId: string): Account | null {
   return a && a.state === 'active' ? a : null;
 }
 
+/**
+ * 台帳の 1日分を 送る形。べつの記録を まとめた人（H-02）の分は、まとめた 先に 登録する 前の 日でも、歩いた日の まま 受けとってもらう
+ */
+function dayOf(d: SyncData, userId: string, date: string, steps: number, at: string): ChangeBody {
+  return { type: 'day', date, steps, at, ...(Object.values(d.joined).includes(userId) && { joined: true }) };
+}
+
 /** 1人分の 合言葉などを 変える（いない人・変わらない ときは そのまま） */
 function updateAccount(userId: string, fn: (a: Account) => Account): void {
   store.update((d) => {
@@ -301,7 +308,7 @@ export function adoptAccount(
     // サーバーに まだ届いていない この端末の分（つながっていない間に 歩いた分など）は 送りなおす
     let outbox = d.outbox;
     for (const [date, n] of Object.entries(merged)) {
-      if (n > (mine[date] ?? 0)) outbox = upsertItem(outbox, userId, { type: 'day', date, steps: n, at });
+      if (n > (mine[date] ?? 0)) outbox = upsertItem(outbox, userId, dayOf(d, userId, date, n, at));
     }
     const { [userId]: _again, ...joined } = d.joined;
     return { ...d, accounts: { ...d.accounts, [userId]: account }, localDays: { ...d.localDays, [userId]: merged }, outbox, joined };
@@ -378,7 +385,7 @@ export function reconcileDays(userId: string, token: string, mine: Record<string
     }
     for (const [date, n] of Object.entries(days)) {
       if (n <= (mine[date] ?? 0) || !canSend(date) || outbox.some((x) => x.key === `day:${userId}:${date}`)) continue;
-      outbox = upsertItem(outbox, userId, { type: 'day', date, steps: n, at });
+      outbox = upsertItem(outbox, userId, dayOf(d, userId, date, n, at));
       missing = true;
     }
     return changed || outbox !== d.outbox ? { ...d, localDays: { ...d.localDays, [userId]: days }, outbox } : d;
@@ -414,7 +421,8 @@ export function removeAccount(userId: string): void {
     if (!(userId in d.accounts) && !(userId in d.localDays) && !d.outbox.some((x) => x.userId === userId)) return d;
     const { [userId]: _account, ...accounts } = d.accounts;
     const { [userId]: _days, ...localDays } = d.localDays;
-    const joined = Object.fromEntries(Object.entries(d.joined).filter(([from, to]) => from !== userId && to !== userId));
+    // まとめた しるしは、まとめた 先が いなくなるまで のこす（ほかのタブが 前の ID で 呼んでも いまの 記録に 入るように）
+    const joined = Object.fromEntries(Object.entries(d.joined).filter(([, to]) => to !== userId));
     return { ...d, accounts, localDays, outbox: d.outbox.filter((x) => x.userId !== userId), joined };
   });
 }

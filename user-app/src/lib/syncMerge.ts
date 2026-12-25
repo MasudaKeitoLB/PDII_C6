@@ -310,6 +310,20 @@ export function mineOf(pulled: PulledDay[]): Record<string, number> {
   return mine;
 }
 
+/**
+ * この端末の 台帳が なくなっていた とき（保存が こわれた など）に、つくりなおす：端末の 表示（days）の うち サーバーに ない分は、
+ * この端末で 歩いて まだ 送っていない 分。since より 前の日は もう 届いている
+ */
+export function lostDays(days: Record<string, number>, pulled: PulledDay[], since: string): Record<string, number> {
+  const own: Record<string, number> = {};
+  for (const [date, n] of Object.entries(days)) {
+    const server = pulled.find((d) => d.date === date);
+    const missing = n - (server?.total ?? 0);
+    if (missing > 0 && date >= since) own[date] = (server?.mine ?? 0) + missing;
+  }
+  return own;
+}
+
 export interface PulledDefaults {
   facilityId: string;
   careManagerId: string | null;

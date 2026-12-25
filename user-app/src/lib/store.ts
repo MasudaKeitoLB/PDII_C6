@@ -15,7 +15,19 @@ import { buildSampleUsers, gameSeed, SAMPLE_CARE_MANAGER_ID, SAMPLE_FACILITY_ID,
 import { serverConfig } from './serverConfig.ts';
 import { readJson, removeKey } from './storage.ts';
 import { catchUpGame, isLater, userFromPulled, type LocalSide, type PulledUser } from './syncMerge.ts';
-import { clearSyncData, currentId, getSyncData, isTracked, trackGame, trackGoal, trackProfile, trackRegister, trackShare, trackSteps } from './syncQueue.ts';
+import {
+  clearSyncData,
+  currentId,
+  getSyncData,
+  isTracked,
+  refreshSyncData,
+  trackGame,
+  trackGoal,
+  trackProfile,
+  trackRegister,
+  trackShare,
+  trackSteps,
+} from './syncQueue.ts';
 import { tabState } from './tabState.ts';
 import type { AppUser, LoginCredentials, Profile, ShareTarget, TextSize } from './types.ts';
 
@@ -270,16 +282,16 @@ export function findSameUsers(credentials: LoginCredentials, options: { includeS
 }
 
 /**
- * 同じ人の 2つの 記録を まとめる（H-02）。歩いた分は 先に syncQueue.ts の joinAccount で to の 台帳へ うつしておく。
- * from で 使っていた 端末は to に うつる。成果の画面には 出さない。何度 呼んでも 同じ
+ * 同じ人の 2つの 記録を まとめる（H-02）。サーバーに 送る人の 歩いた分は、先に syncQueue.ts の joinAccount で to の 台帳へ
+ * うつしておく。from で 入っていたら to に かわる。成果の画面には 出さない。何度 呼んでも 同じ
  */
 export function joinUsers(from: string, to: string): void {
-  const own = getSyncData().localDays[to] ?? {};
+  const own = getSyncData().localDays[to];
   commit((s) => {
     const old = s.users.find((u) => u.id === from);
     const user = s.users.find((u) => u.id === to);
     if (!old || !user || old === user) return s;
-    const joined = { ...followOwnDays(user, own, true) };
+    const joined = { ...(own ? followOwnDays(user, own, true) : addWalked(user, old.days)) };
     if (old.play) joined.play = mergePlay(playOf(joined), old.play);
     return { ...s, users: s.users.flatMap((u) => (u === old ? [] : u === user ? [joined] : [u])), sessionUserId: s.sessionUserId === from ? to : s.sessionUserId };
   });
@@ -306,11 +318,11 @@ export function loginAs(id: string): void {
 
 /** 歩数を記録する（M-03）。日ごとの記録・最終受信・冒険が すすむ */
 export function recordSteps(walker: string, steps: number, at: Date = currentTime()): AppUser | null {
-  // 同じ人の べつの記録に まとめたあと（H-02）、画面が 前の ID で 呼んでも いまの 記録に 入れる
-  if (steps <= 0) return findUser(currentId(walker));
-  const before = getSyncData().localDays[currentId(walker)];
+  // 同じ人の べつの記録に まとめたあと（H-02。ほかのタブで まとめた ときも）、画面が 前の ID で 呼んでも いまの 記録に 入れる
+  refreshSyncData();
   store.refresh();
-  if (!findUser(currentId(walker))) return null;
+  if (steps <= 0 || !findUser(currentId(walker))) return findUser(currentId(walker));
+  const before = getSyncData().localDays[currentId(walker)];
   const key = dayKey(at);
   // 送る分の 台帳（この端末の 日ごとの 合計）が あれば 先に そちらへ 足し、表示と 冒険を 台帳に 追いつかせる
   const own = serverConfig.status === 'on' ? trackSteps(walker, key, steps, at) : null;
@@ -324,6 +336,17 @@ export function recordSteps(walker: string, steps: number, at: Date = currentTim
   });
   if (updated) whenConnected(() => trackGame(updated, at));
   return updated;
+}
+
+/** べつの記録で 歩いた分を 足す（台帳の ない、つながらない設定の人）。成果の画面には 出さない */
+function addWalked(u: AppUser, more: Record<string, number>): AppUser {
+  const days = { ...u.days };
+  let walked = 0;
+  for (const [key, n] of Object.entries(more)) {
+    days[key] = (days[key] ?? 0) + n;
+    walked += n;
+  }
+  return { ...u, days, game: catchUpGame(u.game, u.game.totalSteps + walked) };
 }
 
 /** 歩いた分を 1人の 記録に 入れる */
@@ -361,6 +384,12 @@ export function catchUpOwnSteps(id: string): void {
   const own = getSyncData().localDays[id];
   // 前の版の 記録（ownDays が ない）は、台帳の分が もう 入っている
   if (own) updateUser(id, (u) => (u.ownDays ? followOwnDays(u, own) : { ...u, ownDays: own }));
+}
+
+/** 台帳を つくりなおした あとに 呼ぶ：表示に もう 入っている分として、台帳と そろえる（二重に 足さない） */
+export function alignOwnDays(id: string): void {
+  const own = getSyncData().localDays[id];
+  if (own) updateUser(id, (u) => ({ ...u, ownDays: own }));
 }
 
 /** 冒険の成果を見おわった */
