@@ -1,13 +1,41 @@
 // 端末への保存。プライベートモードなどで使えないときは メモリに置いて 動き続ける。
 //
-// このページで書いた値は メモリにも持っておき、読むときは メモリを先に見る。
-// （読めるが書けない localStorage では、書いた値が localStorage に残らないため）
+// いつも localStorage を 正とする。ほかのタブが 書いた 新しい値を、このページの 古い値で 隠さない（監査 H-03）。
+// 書けなかった値だけを メモリに 持ち、つぎに 書けるか、ほかのタブが 同じ所に 書くまで それを 使う。
 
-/** null は「このページで消した」しるし */
-const memory = new Map<string, string | null>();
+/** localStorage に 書けなかった値。null は「このページで消した」しるし */
+const unsaved = new Map<string, string | null>();
 
-function readRaw(key: string): string | null {
-  if (memory.has(key)) return memory.get(key) ?? null;
+let failed = false;
+const failedListeners = new Set<() => void>();
+
+function setFailed(next: boolean): void {
+  // 画面の ない所（node のテスト）では、もともと 保存する 場所が ない だけなので 失敗とは みない
+  if (typeof window === 'undefined' || failed === next) return;
+  failed = next;
+  failedListeners.forEach((l) => l());
+}
+
+/** この端末に 保存できていないか（いっぱい・保存を 止めている 設定 など。監査 L-05） */
+export function getStorageError(): boolean {
+  return failed;
+}
+
+export function subscribeStorageError(listener: () => void): () => void {
+  failedListeners.add(listener);
+  return () => failedListeners.delete(listener);
+}
+
+if (typeof window !== 'undefined') {
+  // ほかのタブが 書けたなら、書けずに 持っていた 値より そちらが 新しい
+  window.addEventListener('storage', (e) => {
+    if (e.key === null) unsaved.clear();
+    else unsaved.delete(e.key);
+  });
+}
+
+export function readText(key: string): string | null {
+  if (unsaved.has(key)) return unsaved.get(key) ?? null;
   try {
     return window.localStorage.getItem(key);
   } catch {
@@ -15,31 +43,43 @@ function readRaw(key: string): string | null {
   }
 }
 
-export function readJson<T>(key: string, fallback: T): T {
-  const raw = readRaw(key);
-  if (raw === null) return fallback;
+export function writeText(key: string, text: string): void {
   try {
-    return JSON.parse(raw) as T;
+    window.localStorage.setItem(key, text);
+    // 例外を 出さずに 捨てる ブラウザも あるので、書けたかを 読んで 確かめる
+    if (window.localStorage.getItem(key) !== text) throw new Error('not saved');
+    unsaved.delete(key);
+    setFailed(false);
+  } catch {
+    // 保存できない環境でも 画面は そのまま使える
+    unsaved.set(key, text);
+    setFailed(true);
+  }
+}
+
+export function removeKey(key: string): void {
+  try {
+    window.localStorage.removeItem(key);
+    unsaved.delete(key);
+  } catch {
+    unsaved.set(key, null);
+  }
+}
+
+/** こわれた JSON は fallback にする */
+export function parseJson<T>(text: string | null, fallback: T): T {
+  if (text === null) return fallback;
+  try {
+    return JSON.parse(text) as T;
   } catch {
     return fallback;
   }
 }
 
-export function writeJson(key: string, value: unknown): void {
-  const raw = JSON.stringify(value);
-  memory.set(key, raw);
-  try {
-    window.localStorage.setItem(key, raw);
-  } catch {
-    // 保存できない環境でも 画面は そのまま使える
-  }
+export function readJson<T>(key: string, fallback: T): T {
+  return parseJson(readText(key), fallback);
 }
 
-export function removeKey(key: string): void {
-  memory.set(key, null);
-  try {
-    window.localStorage.removeItem(key);
-  } catch {
-    // 何もしない
-  }
+export function writeJson(key: string, value: unknown): void {
+  writeText(key, JSON.stringify(value));
 }

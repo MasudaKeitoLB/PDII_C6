@@ -15,6 +15,7 @@ import {
   adoptAccount,
   ackSent,
   getAccount,
+  getDeviceId,
   getSyncData,
   hasPendingGoal,
   isUuid,
@@ -82,7 +83,7 @@ function schedule(delayMs: number, force = false): void {
 function registerArgs(userId: string, token: string, payload: RegisterPayload) {
   return {
     p_user_id: userId,
-    p_device_id: getSyncData().deviceId,
+    p_device_id: getDeviceId(),
     p_token: token,
     p_profile: payload.profile,
     p_shares: payload.shares,
@@ -130,7 +131,7 @@ async function flushAccount(userId: string): Promise<boolean> {
     }
     if (res.data.status === 'invalid_token') {
       // サーバーが この端末の合言葉を 知らない：入りなおすと また送れる。記録は この端末に 残す
-      setAccountState(userId, 'invalid');
+      setAccountState(userId, 'invalid', account.token);
       return true;
     }
     return false;
@@ -303,7 +304,7 @@ export async function loginOnServer(credentials: LoginCredentials): Promise<Serv
     p_name: credentials.name,
     p_birthday: birthdayText(credentials.birthday),
     p_letter: credentials.letter,
-    p_device_id: getSyncData().deviceId,
+    p_device_id: getDeviceId(),
     p_token: token,
   });
   if (!res.ok) return { status: 'offline' };

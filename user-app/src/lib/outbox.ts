@@ -5,8 +5,8 @@
 // - 送っている間に 値が かわった項目は、送れても 消さない（rev が ちがうので 残る）
 // - 1回に送るのは 200件まで
 
+import { compareGame, type WireGame, type WireProfilePatch } from './syncMerge.ts';
 import type { ShareTarget } from './types.ts';
-import type { WireGame, WireProfilePatch } from './syncMerge.ts';
 
 export type ChangeBody =
   | { type: 'day'; date: string; steps: number; at: string }
@@ -57,9 +57,21 @@ export function takeBatch(list: OutboxItem[], userId: string, max = BATCH_MAX): 
   return list.filter((x) => x.userId === userId).slice(0, max);
 }
 
-/** 送れた項目を 消す。key と rev が 同じものだけ（送っている間に 変わったものは 残す） */
+/**
+ * 同じ項目の 2つの 変更の うち、a が あとの ものか。歩数は 端末の 合計なので 大きいほう、ゲームは 先へ 進んでいるほう、ほかは 変えた日時で くらべる
+ */
+export function isNewer(a: ChangeBody, b: ChangeBody): boolean {
+  if (a.type === 'day') return b.type === 'day' && a.steps > b.steps;
+  if (a.type === 'game') return b.type === 'game' && compareGame(a.game, b.game) > 0;
+  return 'changedAt' in b && a.changedAt > b.changedAt;
+}
+
+/**
+ * 送れた項目を 消す。送っている間に 変わったものは 残す。
+ * 2つのタブで 同時に 変えると 同じ rev に ちがう中身が 入ることが あるので、中身も くらべる
+ */
 export function ackItems(list: OutboxItem[], sent: OutboxItem[]): OutboxItem[] {
-  return list.filter((x) => !sent.some((s) => s.key === x.key && s.rev === x.rev));
+  return list.filter((x) => !sent.some((s) => s.key === x.key && s.rev === x.rev && JSON.stringify(s.body) === JSON.stringify(x.body)));
 }
 
 export const RETRY_FIRST_MS = 2_000;

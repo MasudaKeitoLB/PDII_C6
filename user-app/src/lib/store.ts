@@ -7,14 +7,15 @@ import { dayKey, now as currentTime } from './dates.ts';
 import { clearPending, isGameRecord, newGame, normalizeGame, startLap, walk } from './game.ts';
 import { newUuid } from './ids.ts';
 import { sameLetter } from './loginMatch.ts';
-import { playOf, type PlayState } from './play.ts';
+import { mergePlay, playOf, type PlayState } from './play.ts';
 import { fnv1a } from './random.ts';
 import { normalizeName } from './names.ts';
 import { buildSampleUsers, gameSeed, SAMPLE_CARE_MANAGER_ID, SAMPLE_FACILITY_ID, sampleHistory } from './sampleData.ts';
 import { serverConfig } from './serverConfig.ts';
-import { readJson, removeKey, writeJson } from './storage.ts';
+import { readJson, removeKey } from './storage.ts';
 import { userFromPulled, type PulledUser } from './syncMerge.ts';
 import { clearSyncData, isTracked, trackGame, trackGoal, trackProfile, trackRegister, trackShare, trackSteps } from './syncQueue.ts';
+import { tabState } from './tabState.ts';
 import type { AppUser, LoginCredentials, Profile, ShareTarget, TextSize } from './types.ts';
 
 const STORE_KEY = 'hoho.v2';
@@ -32,8 +33,10 @@ export interface StoreData {
   sampleDay: string | null;
 }
 
-const listeners = new Set<() => void>();
-let state: StoreData = load();
+/** 保存してある 中身。ほかのタブと いっしょに 使っても、どちらの 記録も 消えない（決まりは lib/tabState.ts） */
+const store = tabState<StoreData>(STORE_KEY, load);
+/** いちばん 新しい 中身に 変更を 当てて 保存する */
+const commit = store.update;
 
 function isAppUser(value: unknown): value is AppUser {
   if (typeof value !== 'object' || value === null) return false;
@@ -90,8 +93,7 @@ function migrateV1(): AppUser[] {
   });
 }
 
-function load(): StoreData {
-  const saved = readJson<unknown>(STORE_KEY, null);
+function load(saved: unknown): StoreData {
   if (typeof saved === 'object' && saved !== null && (saved as StoreData).version === 2) {
     const s = saved as StoreData;
     // ゲームの記録は 全員 いまの形に直す（古い形・こわれた値も 消さずに直す）
@@ -116,40 +118,35 @@ function load(): StoreData {
   };
 }
 
-function commit(next: StoreData) {
-  state = next;
-  writeJson(STORE_KEY, next);
-  listeners.forEach((l) => l());
-}
-
 export function getStore(): StoreData {
-  return state;
+  return store.get();
 }
 
 export function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
+  return store.subscribe(listener);
 }
 
 /** 画面から データを読む（変わったら 画面も かわる） */
 export function useStore<T>(selector: (s: StoreData) => T): T {
-  return useSyncExternalStore(subscribe, () => selector(state));
+  return useSyncExternalStore(subscribe, () => selector(getStore()));
 }
 
 export function findUser(id: string | null | undefined): AppUser | null {
   if (!id) return null;
-  return state.users.find((u) => u.id === id) ?? null;
+  return getStore().users.find((u) => u.id === id) ?? null;
 }
 
 /** サンプルの利用者を 今日の日付で用意する（日がかわったら 作りなおす。新しく登録した人は そのまま） */
 export function ensureSampleData(at: Date = currentTime()): void {
   const today = dayKey(at);
-  if (state.sampleDay === today && state.users.some((u) => u.sample)) return;
-  // この端末でログインしているサンプルの人は 歩いた記録や変更を 消さないよう そのまま残す
-  const keep = state.users.find((u) => u.sample && u.id === state.sessionUserId);
-  const samples = buildSampleUsers(at).map((u) => (keep && u.id === keep.id ? keep : u));
-  const others = state.users.filter((u) => !u.sample);
-  commit({ ...state, users: [...samples, ...others], sampleDay: today });
+  commit((s) => {
+    if (s.sampleDay === today && s.users.some((u) => u.sample)) return s;
+    // この端末でログインしているサンプルの人は 歩いた記録や変更を 消さないよう そのまま残す
+    const keep = s.users.find((u) => u.sample && u.id === s.sessionUserId);
+    const samples = buildSampleUsers(at).map((u) => (keep && u.id === keep.id ? keep : u));
+    const others = s.users.filter((u) => !u.sample);
+    return { ...s, users: [...samples, ...others], sampleDay: today };
+  });
 }
 
 function newAppUser(profile: Profile, agreed: boolean, at: Date, id?: string): AppUser {
@@ -179,15 +176,15 @@ function newAppUser(profile: Profile, agreed: boolean, at: Date, id?: string): A
   };
 }
 
-function updateUser(id: string, fn: (u: AppUser) => AppUser): AppUser | null {
-  let updated: AppUser | null = null;
-  const users = state.users.map((u) => {
-    if (u.id !== id) return u;
-    updated = fn(u);
-    return updated;
+/** 1人分を 変える。again：ほかのタブと 書きこみが 重なって、もう一度 当てる とき（lib/tabState.ts） */
+function updateUser(id: string, fn: (u: AppUser, again: boolean) => AppUser): AppUser | null {
+  commit((s, again) => {
+    const before = s.users.find((u) => u.id === id);
+    if (!before) return s;
+    const after = fn(before, again);
+    return after === before ? s : { ...s, users: s.users.map((u) => (u === before ? after : u)) };
   });
-  if (updated) commit({ ...state, users });
-  return updated;
+  return findUser(id);
 }
 
 /** サーバーに つながる設定のときだけ、サーバーに送る変更を ためる（つながらない設定では 今までどおり ブラウザの中だけ） */
@@ -199,27 +196,26 @@ function whenConnected(fn: () => void): void {
 
 export function registerAppUser(profile: Profile, agreed: boolean, at: Date = currentTime()): AppUser {
   const user = newAppUser(profile, agreed, at);
-  commit({ ...state, users: [...state.users, user], sessionUserId: user.id });
+  commit((s) => ({ ...s, users: [...s.users, user], sessionUserId: user.id }));
   whenConnected(() => trackRegister(user));
   return user;
 }
 
 /** サーバーに ある人を この端末に 取りこんで ログインする（別の端末で 登録した人が 入るとき）。同じ人が この端末に いれば 歩数とゲームを 合わせる */
 export function adoptServerUser(pulled: PulledUser): AppUser {
-  const local = findUser(pulled.userId);
-  const user = userFromPulled(pulled, local, { facilityId: SAMPLE_FACILITY_ID, careManagerId: SAMPLE_CARE_MANAGER_ID });
-  const users = local ? state.users.map((u) => (u.id === user.id ? user : u)) : [...state.users, user];
-  commit({ ...state, users, sessionUserId: user.id });
-  return user;
+  const { users } = commit((s) => {
+    const local = s.users.find((u) => u.id === pulled.userId) ?? null;
+    const user = userFromPulled(pulled, local, { facilityId: SAMPLE_FACILITY_ID, careManagerId: SAMPLE_CARE_MANAGER_ID });
+    return { ...s, users: local ? s.users.map((u) => (u === local ? user : u)) : [...s.users, user], sessionUserId: user.id };
+  });
+  return users.find((u) => u.id === pulled.userId)!;
 }
 
 /** サーバーが 記録を 受け取った日時を 入れる（N-19「最後に記録を受け取った日時」） */
 export function markReceived(id: string, receivedAt: string): void {
   const at = Date.parse(receivedAt);
   if (Number.isNaN(at)) return;
-  const user = findUser(id);
-  if (!user || (user.lastSyncAt !== null && Date.parse(user.lastSyncAt) >= at)) return;
-  updateUser(id, (u) => ({ ...u, lastSyncAt: new Date(at).toISOString() }));
+  updateUser(id, (u) => (u.lastSyncAt !== null && Date.parse(u.lastSyncAt) >= at ? u : { ...u, lastSyncAt: new Date(at).toISOString() }));
 }
 
 function sameBirthday(a: LoginCredentials['birthday'], b: LoginCredentials['birthday']) {
@@ -233,7 +229,7 @@ function sameBirthday(a: LoginCredentials['birthday'], b: LoginCredentials['birt
 export function loginAppUser(credentials: LoginCredentials, options: { includeSamples?: boolean } = {}): AppUser | null {
   const name = normalizeName(credentials.name);
   const includeSamples = options.includeSamples ?? true;
-  const user = [...state.users]
+  const user = [...getStore().users]
     .reverse()
     .find(
       (u) =>
@@ -244,12 +240,12 @@ export function loginAppUser(credentials: LoginCredentials, options: { includeSa
         sameLetter(u.letter, credentials.letter),
     );
   if (!user) return null;
-  commit({ ...state, sessionUserId: user.id });
+  loginAs(user.id);
   return user;
 }
 
 export function logoutAppUser(): void {
-  commit({ ...state, sessionUserId: null });
+  commit((s) => ({ ...s, sessionUserId: null }));
 }
 
 /**
@@ -257,13 +253,14 @@ export function logoutAppUser(): void {
  * サーバーに 記録が そろっているかは 呼ぶ側（sync.ts）で 確かめる
  */
 export function removeAppUser(id: string): void {
-  const target = findUser(id);
-  if (!target || target.sample) return;
-  commit({ ...state, users: state.users.filter((u) => u.id !== id), sessionUserId: state.sessionUserId === id ? null : state.sessionUserId });
+  commit((s) => {
+    if (!s.users.some((u) => u.id === id && !u.sample)) return s;
+    return { ...s, users: s.users.filter((u) => u.id !== id), sessionUserId: s.sessionUserId === id ? null : s.sessionUserId };
+  });
 }
 
 export function loginAs(id: string): void {
-  if (findUser(id)) commit({ ...state, sessionUserId: id });
+  commit((s) => (s.users.some((u) => u.id === id) ? { ...s, sessionUserId: id } : s));
 }
 
 /** 歩数を記録する（M-03）。日ごとの記録・最終受信・冒険が すすむ */
@@ -272,18 +269,15 @@ export function recordSteps(id: string, steps: number, at: Date = currentTime())
   const key = dayKey(at);
   // サーバーに 送っている人は「最後に受け取った日時」を サーバーが 受け取ったときに かえる（markReceived）
   const sent = isTracked(id);
+  // 送る分を 先に 残す。2つの 保存の 間で 止まっても、表示の ほうは つぎに サーバーから 取りこんだとき そろう
+  if (findUser(id)) whenConnected(() => trackSteps(id, key, steps, at));
   const updated = updateUser(id, (u) => ({
     ...u,
     days: { ...u.days, [key]: (u.days[key] ?? 0) + steps },
     lastSyncAt: sent ? u.lastSyncAt : at.toISOString(),
     game: walk(u.game, steps),
   }));
-  if (updated) {
-    whenConnected(() => {
-      trackSteps(id, key, steps, at);
-      trackGame(updated, at);
-    });
-  }
+  if (updated) whenConnected(() => trackGame(updated, at));
   return updated;
 }
 
@@ -300,7 +294,12 @@ export function startNextLap(id: string): void {
 
 /** サブMVPの 遊びの記録を 変える（ガチャ・着がえ・スタンプ など）。変える中身は lib/play.ts の 計算で 作る */
 export function updatePlay(id: string, fn: (play: PlayState, user: AppUser) => PlayState): AppUser | null {
-  return updateUser(id, (u) => ({ ...u, play: fn(playOf(u), u) }));
+  let made: PlayState | null = null;
+  return updateUser(id, (u, again) => {
+    // もう一度 当てる ときは、画面に 出した 結果（ガチャで 出た もの など）が かわらないように、作りなおさずに 合わせる
+    made = again && made ? mergePlay(playOf(u), made) : fn(playOf(u), u);
+    return { ...u, play: made };
+  });
 }
 
 export function setTextSize(id: string, textSize: TextSize): void {
@@ -311,7 +310,9 @@ export function setTextSize(id: string, textSize: TextSize): void {
 /** 記録を見せる相手ごとに 見せる／やめる（M-14・N-14：いつでもやめられる） */
 export function setShare(id: string, target: ShareTarget, agreed: boolean, at: Date = currentTime()): void {
   const changedAt = at.toISOString();
-  const updated = updateUser(id, (u) => ({ ...u, shares: { ...u.shares, [target]: { agreed, changedAt } } }));
+  const updated = updateUser(id, (u, again) =>
+    again && u.shares[target].changedAt > changedAt ? u : { ...u, shares: { ...u.shares, [target]: { agreed, changedAt } } },
+  );
   if (updated) whenConnected(() => trackShare(id, target, agreed, changedAt));
 }
 
@@ -321,7 +322,7 @@ export function setShare(id: string, target: ShareTarget, agreed: boolean, at: D
  */
 export function setGoal(id: string, steps: number, at: Date = currentTime()): void {
   const changedAt = at.toISOString();
-  const updated = updateUser(id, (u) => ({ ...u, dailyGoalSteps: steps, goalChangedAt: changedAt }));
+  const updated = updateUser(id, (u, again) => (again && (u.goalChangedAt ?? '') > changedAt ? u : { ...u, dailyGoalSteps: steps, goalChangedAt: changedAt }));
   if (updated) whenConnected(() => trackGoal(id, steps, changedAt));
 }
 
@@ -338,7 +339,7 @@ export function updateProfile(id: string, patch: Partial<Pick<AppUser, 'name' | 
 // ---------- 管理者画面 ----------
 
 export function setAdminSession(accountId: string | null): void {
-  commit({ ...state, adminSessionId: accountId });
+  commit((s) => ({ ...s, adminSessionId: accountId }));
 }
 
 // ---------- デモ用 ----------
@@ -353,5 +354,5 @@ export function resetAll(at: Date = currentTime()): void {
   removeKey(OLD_USERS_KEY);
   removeKey(OLD_SESSION_KEY);
   clearSyncData();
-  commit({ version: 2, users: buildSampleUsers(at), sessionUserId: null, adminSessionId: null, sampleDay: dayKey(at) });
+  commit(() => ({ version: 2, users: buildSampleUsers(at), sessionUserId: null, adminSessionId: null, sampleDay: dayKey(at) }));
 }
