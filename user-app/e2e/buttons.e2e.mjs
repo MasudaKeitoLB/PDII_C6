@@ -1940,6 +1940,9 @@ await test('79 使い方・おだい・図鑑・称号：短い スマホでも 
       assert(box.y + box.height <= 553, `${i + 1}枚め：「つぎへ」が 画面の 外`);
       await nextButton.click();
     }
+  } finally {
+    await phone.close();
+  }
 });
 
 // ---- 画面を 消さない・歩いていないのに 出たロックを 外す（M-07）----
