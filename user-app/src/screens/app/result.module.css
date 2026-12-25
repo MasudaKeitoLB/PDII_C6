@@ -149,6 +149,43 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* 落としもの・スタンプ：手に入ったときだけ、下に 静かに ならべる */
+.finds {
+  display: grid;
+  gap: 10px;
+  margin: 14px 21px 0 19px;
+  padding: 0;
+  list-style: none;
+}
+.finds li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: var(--color-navy-2);
+}
+.finds svg {
+  flex: none;
+}
+.finds p {
+  min-width: 0;
+  font-size: var(--fs-body);
+  line-height: 1.3;
+  font-weight: 700;
+  color: var(--color-white);
+}
+.finds small {
+  display: block;
+  font-size: 17px;
+  font-weight: 400;
+  color: var(--color-navy-sub);
+}
+.finds .findsMore {
+  font-size: var(--fs-note);
+  font-weight: 400;
+}
+
 /* ---------- 演出（動きを へらす ときは global.css で 止める） ---------- */
 
 /* 敵の絵：右から すこし ずれて、1体ずつ やわらかく 出る（間は style の animation-delay） */

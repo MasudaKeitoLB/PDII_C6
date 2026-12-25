@@ -6,7 +6,7 @@ import { mergePlay, newPlay, type PlayState } from './play.ts';
 import { keepTitles, newTitles, restedCount, titleProgress, titleProgressText, titleStates } from './titles.ts';
 
 const AT = new Date(2026, 11, 25, 10, 0);
-const user = (days: Record<string, number> = {}, steps = 0, play?: PlayState) => ({ days, game: clearPending(walk(newGame(7), steps)), play });
+const user = (days: Record<string, number> = {}, steps = 0, play?: PlayState) => ({ days, dailyGoalSteps: 3000, game: clearPending(walk(newGame(7), steps)), play });
 const ids = (u: ReturnType<typeof user>) => newTitles(u).map((t) => t.id);
 const decDays = (list: number[], steps: number) => Object.fromEntries(list.map((d) => [`2026-12-${String(d).padStart(2, '0')}`, steps]));
 

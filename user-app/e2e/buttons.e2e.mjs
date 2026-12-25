@@ -1685,6 +1685,298 @@ await test('58 アイコンから開いた直後（URL に # が ない）でも
   await page.getByLabel('今日の歩数').waitFor({ state: 'visible' });
 });
 
+// ---- たから・ガチャ・着がえ・スタンプ・落としもの（S-06〜S-09・S-15・M-09） ----
+/** 遊びの記録の いま（使える ポイント・ものの 数・着がえ・スタンプ） */
+const playNow = (target = page) =>
+  target.evaluate(async () => {
+    const s = await import('/src/lib/store.ts');
+    const p = await import('/src/lib/play.ts');
+    const user = s.findUser(s.getStore().sessionUserId);
+    const play = p.playOf(user);
+    return { points: p.pointBalance(user), gains: play.gains.length, items: play.gains.map((g) => g.item), look: play.look, stamps: Object.keys(play.stamps) };
+  });
+/** ものを 手に入れた ことに する（着がえの テスト用） */
+const giveItems = (ids, target = page) =>
+  target.evaluate(async (items) => {
+    const s = await import('/src/lib/store.ts');
+    s.updatePlay(s.getStore().sessionUserId, (p) => ({ ...p, gains: [...p.gains, ...items.map((item) => ({ id: `test:${item}`, at: new Date().toISOString(), item, from: 'gacha' }))] }));
+  }, ids);
+/** 新しい 利用者（0歩・0ポイント）で 入る */
+const enterNewUser = (goal = 3000) =>
+  page.evaluate(async (dailyGoalSteps) => {
+    const s = await import('/src/lib/store.ts');
+    s.resetAll();
+    s.registerAppUser({ name: '新井 一郎', birthday: { year: 1950, month: 4, day: 1 }, letter: 'A', nickname: 'いちろう', gender: 'male', heightCm: 165, weightKg: 60, dailyGoalSteps }, true);
+  }, goal);
+const walkSteps = (steps) =>
+  page.evaluate(async (n) => {
+    const s = await import('/src/lib/store.ts');
+    s.recordSteps(s.getStore().sessionUserId, n);
+  }, steps);
+/** ガチャの 画面と 結果の 画面が 入れかわった すぐ あとは 押しても 受けつけない（二度押しよけ）。その分 待つ */
+const gachaSettle = () => page.waitForTimeout(900);
+const pullButton = () => btn('30ポイントで 引く');
+const gachaGot = () => page.getByRole('region', { name: '手に入れた もの' });
+
+await test('60 たから：下の タブから 開き、使える ポイントが ホームと 同じ数で、4つの 行が それぞれの 画面へ 進んで 戻れる', async () => {
+  await reset();
+  await enterSample();
+  await btn('たから').click();
+  await waitHash('treasure');
+  await visible(page.locator('[data-frame]').getByText('1,280', { exact: true }), 'いまの ポイント 1,280');
+  for (const [name, id] of [['ガチャ', 'treasure-gacha'], ['着がえ', 'treasure-dress'], ['図鑑', 'treasure-zukan'], ['お店の 特典', 'treasure-coupons']]) {
+    await btnLike(new RegExp(`^${name}`)).click();
+    await waitHash(id);
+    await btn('戻る').click();
+    await waitHash('treasure');
+  }
+  await btn('戻る').click();
+  await waitHash('home');
+  // 図鑑の ごほうびを 受け取れるときだけ、図鑑の 行に しるしと ことばが つく
+  await enterNewUser();
+  await go('treasure');
+  await visible(btnLike(/^図鑑/), '図鑑の 行');
+  assert((await btnLike(/^図鑑/).locator('[data-news-mark]').count()) === 0, 'まだ 何も ないのに しるしが ある');
+  await walkSteps(12000);
+  await visible(btn('図鑑 もらえます'), '図鑑の 行の「もらえます」');
+  assert((await btn('図鑑 もらえます').locator('[data-news-mark]').count()) === 1, '図鑑の 行の しるしが ない');
+});
+
+await test('61 ガチャ：引く前に ねだん・引いた あとの 数・出やすさが 見え、引くと 1回分だけ へって ホームの 数も そろう', async () => {
+  await reset();
+  await enterSample();
+  await go('treasure-gacha');
+  for (const text of ['10回に 7回くらい', '10回に 2回くらい', '10回に 1回くらい', '70%', '20%', '10%', '20回 引くまでに', '1,280 → ', 'もどります'])
+    await visible(page.locator('[data-frame]').getByText(text), text);
+  await gachaSettle();
+  await pullButton().click();
+  await visible(gachaGot(), 'ガチャの 結果');
+  const after = await playNow();
+  assert(after.points === 1250 && after.gains === 1, `1回 引いた あとが ちがう：${after.points}ポイント・${after.gains}こ`);
+  await gachaSettle();
+  await btn('もどる').click();
+  await visible(pullButton(), 'ガチャの 画面に もどる');
+  assert((await playNow()).gains === 1, 'もどる だけで もう1回 引かれた');
+  await go('home');
+  await visible(page.locator('[data-frame]').getByText('1,250', { exact: true }), 'ホームの ポイント 1,250');
+});
+
+await test('62 ガチャ：二度押し・続けて 押しても 1回だけ 引き、結果の 画面も 飛ばさない', async () => {
+  await reset();
+  await enterSample();
+  await go('treasure-gacha');
+  await gachaSettle();
+  // 同じ ボタンに 2回つづけて とどく
+  await pullButton().evaluate((b) => {
+    b.click();
+    b.click();
+  });
+  await visible(gachaGot(), 'ガチャの 結果');
+  assert((await playNow()).gains === 1, '同じ ボタンの 2回目で もう1回 引かれた');
+  await gachaSettle();
+  await btn('もどる').click();
+  await visible(pullButton(), 'ガチャの 画面');
+  await gachaSettle();
+  // 指で すばやく 2回：2回目は 結果の 画面の ボタンに あたる
+  const box = await pullButton().boundingBox();
+  await page.mouse.dblclick(box.x + box.width * 0.75, box.y + box.height / 2);
+  await visible(gachaGot(), '2回目の 押しで 結果が 消えた');
+  await page.waitForTimeout(300);
+  await visible(gachaGot(), '2回目の 押しで 結果が 消えた');
+  assert((await hash()) === 'treasure-gacha', '2回目の 押しで 別の 画面へ 進んだ');
+  assert((await playNow()).gains === 2, '二度押しで 2回 引かれた');
+});
+
+await test('63 ガチャ：引いて すぐ 閉じても ものと ポイントは のこる。足りないときは 理由が 出て 引けない', async () => {
+  await reset();
+  await enterSample();
+  await go('treasure-gacha');
+  await gachaSettle();
+  await pullButton().click();
+  await page.reload();
+  await page.waitForSelector('aside');
+  const after = await playNow();
+  assert(after.gains === 1 && after.points === 1250, `閉じた あと：${after.gains}こ・${after.points}ポイント`);
+  await enterNewUser();
+  await go('treasure-gacha');
+  await visible(page.locator('[data-frame]').getByText('いまは 0ポイント。30 たまると 引けます'), '足りないときの 説明');
+  assert(await pullButton().isDisabled(), '足りないのに 押せる');
+});
+
+await test('64 着がえ：押すと その場で 上の すがたが かわり、開きなおしても のこる。はじめの すがたにも もどせる', async () => {
+  await reset();
+  await enterSample();
+  await go('treasure-dress');
+  await btnLike(/^つえ/).click();
+  await visible(page.locator('[data-frame]').getByText('つえは まだ ありません', { exact: false }), 'まだ ないときの 説明');
+  await btn('戻る').click();
+  await giveItems(['hat-sakura', 'cloth-kon']);
+  const nameOf = (id) => page.evaluate(async (item) => (await import('/src/data/items.ts')).itemDef(item).name, id);
+  const row = (name) => page.getByRole('radio').filter({ hasText: name });
+  await btnLike(/^ぼうし/).click();
+  const looks = () => page.locator('[data-look]').getAttribute('data-look');
+  assert((await looks()).startsWith('|'), 'はじめは 何も 着けていない');
+  await row(await nameOf('hat-sakura')).click();
+  assert((await looks()).startsWith('hat-sakura|'), '上の すがたが かわらない');
+  await btn('これに する').click();
+  await btnLike(/^きもの/).click();
+  await row(await nameOf('cloth-kon')).click();
+  await btn('戻る').click();
+  await page.reload();
+  await page.waitForSelector('aside');
+  await go('treasure-dress');
+  assert((await looks()) === 'hat-sakura|cloth-kon|', `開きなおすと ${await looks()}`);
+  // たくさん 持っていても、いま 着けている ものが 一覧の 上に ある
+  await giveItems(['hat-mugiwara', 'hat-keito']);
+  await btnLike(/^ぼうし/).click();
+  await row(await nameOf('hat-keito')).click();
+  await btn('これに する').click();
+  await btnLike(/^ぼうし/).click();
+  const second = await page.getByRole('radio').nth(1).innerText();
+  assert(second.includes(await nameOf('hat-keito')), `一覧の 2つ目が ${second}`);
+  await page.getByRole('radio', { name: 'はじめの すがた' }).click();
+  assert((await looks()) === '|cloth-kon|', 'ぼうしだけ はじめに もどらない');
+});
+
+await test('65 スタンプ：目標に 届くと 成果に 1回だけ 出て、こよみの 今日に 花まるが つく。前の月・次の月へ 動ける', async () => {
+  await enterNewUser(3000);
+  await walkSteps(3200);
+  await go('adventure-result');
+  await battleDone(15000);
+  await visible(page.locator('[data-frame]').getByText('スタンプ 1こ'), '成果の スタンプ');
+  await finishResult();
+  await walkSteps(800);
+  await go('adventure-result');
+  await battleDone(15000);
+  assert((await page.locator('[data-frame]').getByText('スタンプ 1こ').count()) === 0, '同じ日に もう1回 スタンプが 出た');
+  await go('records');
+  await btn('毎日の スタンプ').click();
+  await waitHash('records-stamps');
+  assert((await page.locator('td[aria-current=date][data-stamp]').count()) === 1, '今日に 花まるが ない');
+  assert((await page.locator('td[data-stamp]').count()) === 1, '花まるは 1つだけの はず');
+  await visible(page.locator('[data-frame]').getByText('続いた日数 1日'), '続いた日数');
+  assert(await btn('前の月').isDisabled(), 'はじめての 月より 前へ もどれる');
+  // 前の月にも 記録が ある人
+  await reset();
+  await enterSample();
+  await go('records-stamps');
+  const month = () => page.locator('[data-frame] h2').innerText();
+  const now = await month();
+  assert(await btn('次の月').isDisabled(), '来月へ 進める');
+  await btn('前の月').click();
+  assert((await month()) !== now, '前の月に かわらない');
+  await btn('次の月').click();
+  assert((await month()) === now, '今月に もどらない');
+  await btn('戻る').click();
+  await waitHash('records');
+});
+
+await test('66 目標を 上げても、記録の ★と 過ぎた日の スタンプは 消えない（M-09）', async () => {
+  await reset();
+  await enterSample();
+  const shown = async () => {
+    await go('records');
+    const stars = await page.locator('[data-frame]').getByText(/目標を達成した日/).innerText();
+    await go('records-stamps');
+    return `${stars}・${await page.locator('td[data-stamp]').count()}`;
+  };
+  const before = await shown();
+  assert(!/ 0日/.test(before), `はじめから ★が ない（${before}）`);
+  await go('me-goal');
+  for (let i = 0; i < 4; i += 1) await btn('＋ 500歩').click();
+  await btn('この目標にする').click();
+  await waitHash('me');
+  const after = await shown();
+  assert(after === before, `目標を 上げると かわった：${before} → ${after}`);
+});
+
+await test('67 落としもの：成果に 名前と 数が 出て、見おわっても ものは のこる。無いときは 何も 出さない', async () => {
+  await enterNewUser(9000);
+  await walkSteps(100);
+  await go('adventure-result');
+  await visible(btn('つづける'), '成果の 画面');
+  assert((await page.getByRole('list', { name: '落としものと スタンプ' }).count()) === 0, '何も ないのに 欄が 出た');
+  await walkSteps(40000);
+  const expected = await page.evaluate(async () => {
+    const s = await import('/src/lib/store.ts');
+    const { itemDef } = await import('/src/data/items.ts');
+    const user = s.findUser(s.getStore().sessionUserId);
+    return user.game.pending.drops.map((id) => itemDef(user.play.gains.find((g) => g.id === id).item).name);
+  });
+  assert(expected.length > 0, '4万歩 歩いても 落としものが ない');
+  await go('home');
+  await go('adventure-result');
+  await battleDone(20000);
+  await visible(page.getByRole('list', { name: '落としものと スタンプ' }).getByText(expected[0], { exact: false }), `落としもの ${expected[0]}`);
+  const had = (await playNow()).gains;
+  await finishResult();
+  assert((await playNow()).gains === had && had === expected.length, '見おわると 数が かわった');
+});
+
+await test('68 記録：使いはじめた 日の「1日の平均」は その日の 歩数の まま（1週間・1か月とも）（M-09）', async () => {
+  await enterNewUser(5000);
+  await walkSteps(3000);
+  for (const id of ['records', 'records-month']) {
+    await go(id);
+    const summary = page.getByRole('region', { name: 'この期間のまとめ' });
+    await visible(summary, 'まとめ');
+    const text = (await summary.innerText()).replace(/\s+/g, '');
+    assert(text.includes('1日の平均3,000歩'), `${id}：${text}`);
+  }
+});
+
+await test('69 短い スマホでも、たからの 4つの 行と ガチャの 決まりが 見え、どの 文字の大きさでも 横に はみ出さない', async () => {
+  const phone = await openPhone();
+  try {
+    const open = async (id, size) => {
+      await phone.evaluate(
+        async ([route, textSize]) => {
+          const s = await import('/src/lib/store.ts');
+          s.setTextSize('s-yamada', textSize);
+          location.hash = route;
+        },
+        [id, size],
+      );
+      await phone.waitForTimeout(250);
+    };
+    await phone.setViewportSize({ width: 390, height: 664 });
+    await open('treasure', 'normal');
+    const last = await phone.getByRole('button', { name: 'お店の 特典' }).boundingBox();
+    const tabs = await phone.locator('nav').boundingBox();
+    assert(last.y + last.height <= tabs.y + 2, `4つ目の 行が タブに ${Math.round(last.y + last.height - tabs.y)}px かくれる`);
+    await open('treasure-gacha', 'normal');
+    const rule = await phone.getByText('同じものが 出たら').boundingBox();
+    const cost = await phone.getByText('1,280 → ').boundingBox();
+    assert(rule.y + rule.height <= cost.y + 1, 'ガチャの 決まりが 下の ボタンに かくれる');
+    // 図鑑の 行に「もらえます」が ついた ときも 調べる
+    await phone.evaluate(async () => (await import('/src/lib/store.ts')).recordSteps('s-yamada', 12000));
+    for (const [width, height] of SHORT_PHONES) {
+      await phone.setViewportSize({ width, height });
+      for (const size of ['normal', 'large', 'xlarge']) {
+        for (const id of ['treasure', 'treasure-gacha', 'treasure-dress', 'records-stamps']) {
+          await open(id, size);
+          const bad = await phone.evaluate(() => {
+            const out = [];
+            if (document.documentElement.scrollWidth > innerWidth) out.push(`横に ${document.documentElement.scrollWidth - innerWidth}px`);
+            for (const b of document.querySelectorAll('button')) {
+              const r = b.getBoundingClientRect();
+              if (r.width === 0) continue;
+              const name = b.getAttribute('aria-label') || b.textContent;
+              if (r.left < 0 || r.right > innerWidth) out.push(`${name} が 横に はみ出す`);
+              if (r.height < 55.5) out.push(`${name} の 高さ ${Math.round(r.height)}px`);
+            }
+            for (const td of document.querySelectorAll('td')) if (td.scrollWidth > td.clientWidth + 1 || td.scrollHeight > td.clientHeight + 1) out.push(`${td.textContent}日の ますから はみ出す`);
+            return out;
+          });
+          assert(bad.length === 0, `${width}×${height}・${size}・${id}：${bad.slice(0, 2).join('／')}`);
+        }
+      }
+    }
+  } finally {
+    await phone.close();
+  }
+});
+
 // ---- 使い方・季節の おだい・図鑑・称号（S-01・S-02・S-16・S-17）----
 console.log('使い方・おだい・図鑑・称号');
 

@@ -7,10 +7,13 @@ import s from './chart.module.css';
 export interface ChartDay {
   date: Date;
   steps: number;
+  /** その日の 目標を 達成したか（あとで 目標を 変えても 変わらない：M-09） */
+  reached: boolean;
 }
 
 interface StepsChartProps {
   days: ChartDay[];
+  /** いまの 目標（赤い線） */
   goal: number;
   period: 'week' | 'month';
 }
@@ -24,7 +27,7 @@ export function StepsChart({ days, goal, period }: StepsChartProps) {
   const maxValue = Math.max(goal, ...days.map((d) => d.steps), 1);
   const plotHeight = week ? 86 : 102;
   const px = (v: number) => (v / maxValue) * plotHeight;
-  const achieved = days.filter((d) => d.steps >= goal && d.steps > 0).length;
+  const achieved = days.filter((d) => d.reached).length;
   const last = days.length - 1;
   const spoken = days.map((d, i) => `${i === last ? '今日' : `${d.date.getMonth() + 1}月${d.date.getDate()}日`} ${d.steps}歩`).join('、');
 
@@ -47,15 +50,12 @@ export function StepsChart({ days, goal, period }: StepsChartProps) {
         aria-label={`歩数のグラフ。目標は${goal}歩。${spoken}`}
         style={{ '--columns': days.length, '--goal-y': `${px(goal)}px` } as CSSProperties}
       >
-        {days.map((d, i) => {
-          const hit = d.steps >= goal && d.steps > 0;
-          return (
-            <div key={i} className={s.column}>
-              {week && hit && <img className={s.star} src={starIcon} alt="" />}
-              <span className={`${s.bar} ${i === last ? s.today : ''}`} style={{ height: `${px(d.steps)}px` }} />
-            </div>
-          );
-        })}
+        {days.map((d, i) => (
+          <div key={i} className={s.column}>
+            {week && d.reached && <img className={s.star} src={starIcon} alt="" />}
+            <span className={`${s.bar} ${i === last ? s.today : ''}`} style={{ height: `${px(d.steps)}px` }} />
+          </div>
+        ))}
         <span className={s.goalLine} aria-hidden="true" />
       </div>
       <div className={s.labels} style={{ '--columns': days.length } as CSSProperties} aria-hidden="true">

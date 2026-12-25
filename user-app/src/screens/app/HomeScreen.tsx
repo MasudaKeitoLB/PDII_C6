@@ -1,9 +1,9 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import homeBg from '../../assets/scene/home-bg.svg';
 import homeBgXlarge from '../../assets/scene/home-bg-xlarge.svg';
-import hero from '../../assets/sprite/hero.svg';
 import pointIcon from '../../assets/icon/point.svg';
 import starIcon from '../../assets/icon/star.svg';
+import hero from '../../assets/sprite/hero.svg';
 import { Button } from '../../components/Button';
 import { EnemyMotion } from '../../components/EnemyMotion';
 import { EnemySprite } from '../../components/EnemySprite';
@@ -25,8 +25,8 @@ import { stagePlaceAt } from '../../data/stages';
 import { ENEMY_NAMES, bossAt, enemyDef, levelProgress, nextEnemyHp, placeName, stepsToNextLevel, upcomingEnemy } from '../../lib/game';
 import { formatSteps } from '../../lib/health';
 import { dressedHero } from '../../lib/heroLook';
-import { playOf } from '../../lib/play';
 import { SCENE_WIDTH, SKY_CROP, homeSceneHeight, numberEm } from '../../lib/homeFit';
+import { playOf, pointBalance } from '../../lib/play';
 import type { EnemyId } from '../../lib/types';
 import { TutorialInvite } from '../quest/TutorialInvite';
 import s from './app.module.css';
@@ -137,7 +137,7 @@ export function HomeScreen() {
             <GameWindow className={s.pointWindow}>
               <img className={s.pointIcon} src={pointIcon} alt="" />
               <p className={s.pointLabel}>ポイント</p>
-              <p className={s.pointValue}>{formatSteps(user.game.points)}</p>
+              <p className={s.pointValue}>{formatSteps(pointBalance(user))}</p>
             </GameWindow>
           </Place>
           <Place x={11} y={61}>

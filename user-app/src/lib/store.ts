@@ -5,10 +5,13 @@
 import { useSyncExternalStore } from 'react';
 import { clearServerAdminSession } from './adminServer.ts';
 import { dayKey, now as currentTime } from './dates.ts';
+import { dropsBetween } from './drops.ts';
+import { pullGacha } from './gacha.ts';
 import { clearPending, isGameRecord, newGame, normalizeGame, startLap, walk } from './game.ts';
+import { normalizeDayGoals, pressStamp, withGoal } from './goalDays.ts';
 import { newUuid } from './ids.ts';
 import { sameLetter } from './loginMatch.ts';
-import { playOf, type PlayState } from './play.ts';
+import { addGains, normalizePlay, playOf, type PlayState } from './play.ts';
 import { fnv1a } from './random.ts';
 import { normalizeName } from './names.ts';
 import { buildSampleUsers, gameSeed, SAMPLE_CARE_MANAGER_ID, SAMPLE_FACILITY_ID, sampleHistory } from './sampleData.ts';
@@ -94,8 +97,13 @@ function load(): StoreData {
   const saved = readJson<unknown>(STORE_KEY, null);
   if (typeof saved === 'object' && saved !== null && (saved as StoreData).version === 2) {
     const s = saved as StoreData;
-    // ゲームの記録は 全員 いまの形に直す（古い形・こわれた値も 消さずに直す）
-    const users = (Array.isArray(s.users) ? s.users.filter(isAppUser) : []).map((u) => ({ ...u, game: normalizeGame(u.game, gameSeed(u.id)) }));
+    // ゲームと 遊びの記録は 全員 いまの形に直す（古い形・こわれた値も 消さずに直す）
+    const users = (Array.isArray(s.users) ? s.users.filter(isAppUser) : []).map((u) => ({
+      ...u,
+      game: normalizeGame(u.game, gameSeed(u.id)),
+      ...(u.play !== undefined && { play: normalizePlay(u.play) }),
+      ...(u.dayGoals !== undefined && { dayGoals: normalizeDayGoals(u.dayGoals) }),
+    }));
     return {
       version: 2,
       users,
@@ -177,6 +185,7 @@ function newAppUser(profile: Profile, agreed: boolean, at: Date, id?: string): A
     lastSyncAt: iso,
     // 登録で 決めた目標の 日時（管理者が あとで 変えたら、サーバーから 取りこむ）
     goalChangedAt: iso,
+    dayGoals: { [dayKey(at)]: profile.dailyGoalSteps },
     // 出会う敵を決める種は 人ごとに ちがう（id から作る）
     game: newGame(fnv1a(userId)),
     registeredAt: iso,
@@ -210,9 +219,10 @@ export function registerAppUser(profile: Profile, agreed: boolean, at: Date = cu
 }
 
 /** サーバーに ある人を この端末に 取りこんで ログインする（別の端末で 登録した人が 入るとき）。同じ人が この端末に いれば 歩数とゲームを 合わせる */
-export function adoptServerUser(pulled: PulledUser): AppUser {
+export function adoptServerUser(pulled: PulledUser, at: Date = currentTime()): AppUser {
   const local = findUser(pulled.userId);
-  const user = userFromPulled(pulled, local, { facilityId: SAMPLE_FACILITY_ID, careManagerId: SAMPLE_CARE_MANAGER_ID });
+  // 別の端末で 歩いた分を 合わせて 今日の 目標に 届いていれば、ここで スタンプを 押す（S-15）
+  const user = pressStamp(userFromPulled(pulled, local, { facilityId: SAMPLE_FACILITY_ID, careManagerId: SAMPLE_CARE_MANAGER_ID }), at);
   const users = local ? state.users.map((u) => (u.id === user.id ? user : u)) : [...state.users, user];
   commit({ ...state, users, sessionUserId: user.id });
   return user;
@@ -271,18 +281,42 @@ export function loginAs(id: string): void {
   if (findUser(id)) commit({ ...state, sessionUserId: id });
 }
 
+/** 歩いた分を 1人の 記録に 入れる。日ごとの歩数・その日の目標・冒険・落としもの・スタンプが すすむ */
+function walkUser(u: AppUser, steps: number, at: Date): AppUser {
+  const key = dayKey(at);
+  const game = walk(u.game, steps);
+  const before = playOf(u);
+  const play = addGains(before, dropsBetween(u.game, game, at.toISOString()));
+  const next = pressStamp(
+    {
+      ...u,
+      days: { ...u.days, [key]: (u.days[key] ?? 0) + steps },
+      // その日の 目標は 1回だけ 残す（あとで 目標を 変えても、過ぎた日の「達成」が 変わらないように：M-09）
+      dayGoals: { ...u.dayGoals, [key]: u.dayGoals?.[key] ?? u.dailyGoalSteps },
+      game,
+      play,
+    },
+    at,
+  );
+  // 成果の画面で 見せる分（別の端末で もう 手に入れていた ものは 数えない）
+  const drops = play.gains.slice(before.gains.length).map((g) => g.id);
+  const stamped = next.play !== play;
+  if (!game.pending || (drops.length === 0 && !stamped)) return next;
+  const pending = {
+    ...game.pending,
+    ...(drops.length > 0 && { drops: [...(game.pending.drops ?? []), ...drops] }),
+    ...(stamped && { stamps: (game.pending.stamps ?? 0) + 1 }),
+  };
+  return { ...next, game: { ...game, pending } };
+}
+
 /** 歩数を記録する（M-03）。日ごとの記録・最終受信・冒険が すすむ */
 export function recordSteps(id: string, steps: number, at: Date = currentTime()): AppUser | null {
   if (steps <= 0) return findUser(id);
   const key = dayKey(at);
   // サーバーに 送っている人は「最後に受け取った日時」を サーバーが 受け取ったときに かえる（markReceived）
   const sent = isTracked(id);
-  const updated = updateUser(id, (u) => ({
-    ...u,
-    days: { ...u.days, [key]: (u.days[key] ?? 0) + steps },
-    lastSyncAt: sent ? u.lastSyncAt : at.toISOString(),
-    game: walk(u.game, steps),
-  }));
+  const updated = updateUser(id, (u) => ({ ...walkUser(u, steps, at), lastSyncAt: sent ? u.lastSyncAt : at.toISOString() }));
   if (updated) {
     whenConnected(() => {
       trackSteps(id, key, steps, at);
@@ -308,6 +342,14 @@ export function updatePlay(id: string, fn: (play: PlayState, user: AppUser) => P
   return updateUser(id, (u) => ({ ...u, play: fn(playOf(u), u) }));
 }
 
+/**
+ * ガチャを 1回 引く（S-07）。引いた その場で 保存するので、すぐ 画面を 閉じても のこる。
+ * pullId は「この 1回」の しるしで、同じ しるしでは 2回 引かない。結果は gachaResult(play, pullId) で 読む
+ */
+export function drawGacha(id: string, pullId: string, at: Date = currentTime(), rand: () => number = Math.random): AppUser | null {
+  return updatePlay(id, (play, u) => pullGacha(play, u.game.points, { pullId, at: at.toISOString() }, rand));
+}
+
 export function setTextSize(id: string, textSize: TextSize): void {
   const updated = updateUser(id, (u) => ({ ...u, textSize }));
   if (updated) whenConnected(() => trackProfile(updated));
@@ -326,13 +368,13 @@ export function setShare(id: string, target: ShareTarget, agreed: boolean, at: D
  */
 export function setGoal(id: string, steps: number, at: Date = currentTime()): void {
   const changedAt = at.toISOString();
-  const updated = updateUser(id, (u) => ({ ...u, dailyGoalSteps: steps, goalChangedAt: changedAt }));
+  const updated = updateUser(id, (u) => ({ ...withGoal(u, steps, at), goalChangedAt: changedAt }));
   if (updated) whenConnected(() => trackGoal(id, steps, changedAt));
 }
 
 /** サーバーで 変わった目標（管理者が 変えた など）を この端末に 取りこむ。サーバーには 送りかえさない */
-export function adoptServerGoal(id: string, steps: number, changedAt: string): void {
-  updateUser(id, (u) => ({ ...u, dailyGoalSteps: steps, goalChangedAt: changedAt }));
+export function adoptServerGoal(id: string, steps: number, changedAt: string, at: Date = currentTime()): void {
+  updateUser(id, (u) => ({ ...withGoal(u, steps, at), goalChangedAt: changedAt }));
 }
 
 export function updateProfile(id: string, patch: Partial<Pick<AppUser, 'name' | 'nickname' | 'heightCm' | 'weightKg'>>): void {

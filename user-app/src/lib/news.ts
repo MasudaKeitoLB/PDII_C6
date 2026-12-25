@@ -18,7 +18,7 @@ export interface News {
 
 export const NO_NEWS: News = { treasure: false, together: false, records: false };
 
-export function newsOf(user: Pick<AppUser, 'days' | 'game' | 'play'>, today: string, extra: readonly Quest[] = []): News {
+export function newsOf(user: Pick<AppUser, 'days' | 'game' | 'play' | 'dailyGoalSteps' | 'dayGoals'>, today: string, extra: readonly Quest[] = []): News {
   const play = playOf(user);
   return {
     treasure: claimableZukan(user.game.seen, play) > 0,

@@ -56,7 +56,7 @@ describe('図鑑', () => {
 });
 
 describe('控えめな しるし', () => {
-  const base = { days: {}, game: newGame(1), play: newPlay() };
+  const base = { days: {}, dailyGoalSteps: 3000, game: newGame(1), play: newPlay() };
   it('もらえるものが 無ければ 出ない', () => {
     assert.deepEqual(newsOf(base, '2026-12-25'), NO_NEWS);
     assert.deepEqual(newsOf({ ...base, play: undefined }, '2026-12-25'), NO_NEWS);

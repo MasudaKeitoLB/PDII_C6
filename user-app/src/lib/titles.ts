@@ -4,11 +4,12 @@
 
 import { AREAS } from '../data/areas.ts';
 import { TITLES, type TitleDef, type TitleRule } from '../data/titles.ts';
+import { stampDays } from './goalDays.ts';
 import { playOf, type PlayState } from './play.ts';
 import { shiftDay, WALKED_DAY_STEPS } from './quests.ts';
 import type { AppUser } from './types.ts';
 
-type TitleUser = Pick<AppUser, 'days' | 'game' | 'play'>;
+type TitleUser = Pick<AppUser, 'days' | 'game' | 'play' | 'dailyGoalSteps' | 'dayGoals'>;
 
 /** 休んだ あとに また 歩いた 回数（歩いた日の 前の日が 休みで、それより 前にも 歩いた日が ある） */
 export function restedCount(days: Readonly<Record<string, number>>): number {
@@ -37,7 +38,7 @@ export function titleProgress(rule: TitleRule, user: TitleUser): { value: number
     case 'roads':
       return { value: AREAS.filter((a) => (game.seen[a.boss] ?? 0) > 0).length, target: rule.roads };
     case 'stamps':
-      return { value: Object.keys(playOf(user).stamps).length, target: rule.stamps };
+      return { value: stampDays(user).length, target: rule.stamps };
   }
 }
 

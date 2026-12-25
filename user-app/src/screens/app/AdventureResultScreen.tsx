@@ -8,8 +8,11 @@ import { Button } from '../../components/Button';
 import { EnemySprite } from '../../components/EnemySprite';
 import { FitScene, Place } from '../../components/FitScene';
 import { GameWindow } from '../../components/GameWindow';
+import { Hanamaru } from '../../components/Hanamaru';
+import { ItemSprite } from '../../components/ItemSprite';
 import { Screen } from '../../components/Screen';
 import { StageScene, stageBackground } from '../../components/StageScene';
+import { itemDef } from '../../data/items';
 import { stagePlaceAt } from '../../data/stages';
 import { useAppState, useUser } from '../../flow/AppState';
 import { useBattleClock } from '../../flow/useBattleClock';
@@ -18,7 +21,7 @@ import { battlePlan, listDelay, pointsAt } from '../../lib/battle';
 import { ENEMY_NAMES, resultNotes } from '../../lib/game';
 import { formatSteps } from '../../lib/health';
 import { dressedHero } from '../../lib/heroLook';
-import { playOf } from '../../lib/play';
+import { itemCounts, playOf } from '../../lib/play';
 import { playSound, playSounds } from '../../lib/sound';
 import { finishAdventure } from '../../lib/store';
 import { BattleOverlay, BattleScene } from './BattleScene';
@@ -26,6 +29,8 @@ import s from './result.module.css';
 
 /** 絵で出すのは 6体まで（それより多いときは 数で伝える） */
 const MAX_SPRITES = 6;
+/** 落としものを 名前で 出すのは 3しゅるいまで（それより多いときは 数で伝える） */
+const MAX_DROPS = 3;
 /** できごとの行が 1行ずつ 出る 間（秒） */
 const NOTE_GAP_SEC = 0.35;
 /** 戦闘の 場面（393×235）と 地面の 高さ。エリアの 背景（395×420）は 26px 上に ずらして 地面を そろえる */
@@ -49,6 +54,16 @@ export function AdventureResultScreen() {
   const pending = user.game.pending;
   // ボス・レア・こえたエリアが あるときだけ 足す行（ないときは 何も出さない）
   const notes = pending ? resultNotes(pending) : [];
+  // 落としもの（S-08）と たまった スタンプ（S-15）。無いときは 何も 出さない
+  const { gains, look } = playOf(user);
+  const dropped = new Set(pending?.drops);
+  const counts = itemCounts({ gains: gains.filter((g) => dropped.has(g.id)) });
+  const drops = Object.entries(counts).flatMap(([id, count]) => {
+    const item = itemDef(id);
+    return item ? [{ ...item, count }] : [];
+  });
+  const moreDrops = drops.slice(MAX_DROPS).reduce((sum, d) => sum + d.count, 0);
+  const stamps = pending?.stamps ?? 0;
 
   // 演出：開いたら 自動で 戦闘を 見せる（1体ずつ 出て、てまりで HPが へり、光の粒で 消えて ポイントが 飛ぶ）。
   // たおした敵の 絵は たおした時に 列に 出て、ポイントは 1体ごとに ふえる。できごとの行は 戦闘の あと。
@@ -123,7 +138,7 @@ export function AdventureResultScreen() {
           {plan && <BattleScene plan={plan} t={t} instant={instant} />}
           {!plan && (
             <Place x={156.5} y={120}>
-              <img src={dressedHero('stand', playOf(user).look) ?? heroStand} alt="" />
+              <img src={dressedHero('stand', look) ?? heroStand} alt="" />
             </Place>
           )}
         </FitScene>
@@ -197,6 +212,34 @@ export function AdventureResultScreen() {
                 </p>
               </div>
             </div>
+            {(drops.length > 0 || stamps > 0) && (
+              <ul className={s.finds} aria-label="落としものと スタンプ">
+                {drops.slice(0, MAX_DROPS).map((item) => (
+                  <li key={item.id} className={s.noteIn} style={delay(notesDelay)}>
+                    <ItemSprite id={item.id} size={40} />
+                    <p>
+                      <small>落としもの</small>
+                      {item.name}
+                      {item.count > 1 && ` ${item.count}こ`}
+                    </p>
+                  </li>
+                ))}
+                {moreDrops > 0 && (
+                  <li className={s.noteIn} style={delay(notesDelay)}>
+                    <p className={s.findsMore}>ほかに 落としもの {moreDrops}こ</p>
+                  </li>
+                )}
+                {stamps > 0 && (
+                  <li className={s.noteIn} style={delay(notesDelay)}>
+                    <Hanamaru size={40} />
+                    <p>
+                      <small>1日の 目標を 達成</small>
+                      スタンプ {stamps}こ
+                    </p>
+                  </li>
+                )}
+              </ul>
+            )}
           </>
         ) : (
           <p className={s.empty}>
