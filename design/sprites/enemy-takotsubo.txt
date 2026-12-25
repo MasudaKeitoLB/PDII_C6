@@ -1,0 +1,25 @@
+name: たこつぼ
+palette:
+k #1E1B18 りんかく・目
+r #D9482B たこ
+l #F2998A たこの ひかり
+c #B87736 つぼ
+C #D9A05A つぼの ひかり
+T #7F4F22 つぼの かげ
+grid:
+.....kkkkkk.....
+....krrrrrrk....
+...krllrrrrrk...
+...krlrrrrrrk...
+...krkkrrkkrk...
+.kkkrkkrrkkrkkk.
+krrkrrrrrrrrkrrk
+krkrrrrrrrrrrkrk
+krkkkkkkkkkkkkrk
+krrkCCccccccckrk
+.kkkkkkkkkkkkkk.
+.kcCCcccccccTTk.
+.kcCcccccccTTTk.
+.kccccccccTTTTk.
+..kkcccTTTTTkk..
+....kkkkkkkk....

@@ -7,6 +7,8 @@ import { GameWindow } from '../../components/GameWindow';
 import { Screen } from '../../components/Screen';
 import { useAppState, useUser } from '../../flow/AppState';
 import { useSkipOnTouch } from '../../flow/usePreferences';
+import { dressedHero } from '../../lib/heroLook';
+import { playOf } from '../../lib/play';
 import { playSound } from '../../lib/sound';
 import { finishAdventure } from '../../lib/store';
 import s from './levelup.module.css';
@@ -52,7 +54,7 @@ export function LevelUpScreen() {
             <span className={s.glowInner} />
           </Place>
           <Place x={140.5} y={241}>
-            <img src={heroLarge} alt="" />
+            <img src={dressedHero('stand', playOf(user).look) ?? heroLarge} alt="" style={{ height: 154 }} />
           </Place>
           <Place x={0} y={442} className={s.changeWrap}>
             <p className={s.change} aria-label={`レベル${from}から${to}に上がりました`}>

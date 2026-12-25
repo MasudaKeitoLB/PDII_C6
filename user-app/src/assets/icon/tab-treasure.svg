@@ -1,4 +1,7 @@
-<svg width="28" height="28" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
-<path d="M4 8H24V24H4V8Z" fill="#FFC53D"/>
-<path d="M4 6H24V8H4V6ZM2 8H4V24H2V8ZM24 8H26V24H24V8ZM4 24H24V26H4V24ZM4 14H24V16H4V14ZM12 12H16V18H12V12Z" fill="#1E1B18"/>
+<svg width="28" height="28" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges">
+<title>アイコン：たから（たからばこ）</title>
+<path d="M4 4h20v2h-20zM2 6h2v2h-2zM24 6h2v2h-2zM0 8h2v2h-2zM26 8h2v2h-2zM0 10h2v2h-2zM10 10h8v2h-8zM26 10h2v2h-2zM0 12h12v2h-12zM16 12h12v2h-12zM0 14h2v2h-2zM10 14h2v2h-2zM16 14h2v2h-2zM26 14h2v2h-2zM0 16h2v2h-2zM10 16h8v2h-8zM26 16h2v2h-2zM0 18h2v2h-2zM26 18h2v2h-2zM0 20h2v2h-2zM26 20h2v2h-2zM0 22h28v2h-28z" fill="#1E1B18"/>
+<path d="M4 6h20v2h-20zM2 8h24v2h-24zM2 10h8v2h-8zM18 10h8v2h-8z" fill="#1F6E43"/>
+<path d="M2 14h8v2h-8zM18 14h8v2h-8zM2 16h8v2h-8zM18 16h8v2h-8zM2 18h24v2h-24zM2 20h24v2h-24z" fill="#7A4A26"/>
+<path d="M12 12h4v2h-4zM12 14h4v2h-4z" fill="#FFC53D"/>
 </svg>

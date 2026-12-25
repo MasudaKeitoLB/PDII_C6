@@ -6,7 +6,9 @@ import { Hero } from '../../components/Hero';
 import { HpBar } from '../../components/HpBar';
 import { AREAS } from '../../data/areas';
 import { enemySprite } from '../../data/enemySprites';
+import { useUser } from '../../flow/AppState';
 import { eventAt, heroPoseAt, hpAt, roundPhase, type BattlePlan, type BattleRound } from '../../lib/battle';
+import { playOf } from '../../lib/play';
 import s from './battle.module.css';
 
 /** 場面（393×235）の中の 位置。主人公は 左、敵は 右に 出る。足もとは 道の上 */
@@ -51,6 +53,7 @@ interface BattleSceneProps {
  * 文字（たおした数・ポイント）は まどの中に あるので、場面は 読み上げない
  */
 export function BattleScene({ plan, t, instant }: BattleSceneProps) {
+  const { look } = playOf(useUser());
   const done = t >= plan.total;
   const pose = heroPoseAt(plan, t);
   const area = eventAt(plan, t, 'area');
@@ -67,7 +70,7 @@ export function BattleScene({ plan, t, instant }: BattleSceneProps) {
         <Round key={i} round={round} t={t} />
       ))}
       <Place x={plan.rounds.length > 0 ? HERO_X : HERO_ALONE_X} y={HERO_Y}>
-        <Hero pose={pose} forward={pose === 'attack'} />
+        <Hero pose={pose} forward={pose === 'attack'} look={look} />
       </Place>
       {/* エリアを こえる：てまりに その道の 糸の色が 1つ もどる */}
       {plan.events
