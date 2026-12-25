@@ -1,0 +1,24 @@
+name: あきあかね
+palette:
+k #1E1B18 りんかく・目
+r #E0492B 体
+R #A63D2F 体の ふし
+b #E3F2F7 はね
+B #8FBFD4 はねの すじ
+grid:
+......kkk..kkk..
+.....kbbbkkbbbk.
+.....kbbBkbbBbk.
+.....kbBbkbBbk..
+......kbBkbBk...
+.kkkk.kbBkbk....
+krrrrkkkkkkkkkkk
+krkrkrrrRrRrRrrk
+krkrkrrRrRrRrRRk
+krrrrkkkkkkkkkkk
+.kkkk.kbBkbk....
+......kbBkbBk...
+.....kbBbkbBbk..
+.....kbbBkkbbk..
+......kkk..kk...
+................

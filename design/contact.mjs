@@ -53,6 +53,15 @@ const AREAS = {
       'ukiwakka', 'hokakebune', 'pikatoudai', 'zabunami', 'takotsubo', 'tamatebako', 'nyuudou',
     ],
   },
+  area5: {
+    title: 'エリア5　みのりの里山（秋）',
+    scene: 'linear-gradient(#F0C27A 0 80%, #C98A2B 80% 100%)',
+    sceneLabel: '夕やけと 金の 田んぼ',
+    ids: [
+      'kakashidon', 'kakibee', 'igaguri', 'kinokogasa', 'susukippo', 'akiakane', 'komedawara',
+      'momijinote', 'buraminomushi', 'koromusubi', 'hokuhokuimo', 'tsububudou', 'juugoya', 'ooichou',
+    ],
+  },
   area6: {
     title: 'エリア6　ゆきあかりの縁側（冬）',
     scene: 'linear-gradient(#26305A 0 60%, #F4F7FC 60% 100%)',
@@ -61,6 +70,21 @@ const AREAS = {
       'yukidaruma', 'nukukotatsu', 'tsumimikan', 'tsuraran', 'yugeyakan', 'yakimochi', 'tebukuron',
       'yutanpon', 'yukinohana', 'hoshidaikon', 'ponponbou', 'pettanusu', 'chabashira', 'dokayuki',
     ],
+  },
+  area7: {
+    title: 'エリア7　めぐりの丘（四季の終章）',
+    scene: 'linear-gradient(#C9B6E4 0, #FBF6EA 80%, #6CC04A 80% 100%)',
+    sceneLabel: 'ふじ色の かすみと 丘',
+    ids: [
+      'kururigoma', 'agedako', 'kendamaru', 'orizuru', 'darumaotoshi', 'karutafuda', 'oibane',
+      'itodenwa', 'sainome', 'kokeshisan', 'itomakimaki', 'okiagariko', 'manekineko', 'motsuredama',
+    ],
+  },
+  end: {
+    title: 'エンド　年こしの峠（裏ボス）',
+    scene: 'linear-gradient(#0F1530 0, #2D3A6B 80%, #DDE4F7 80% 100%)',
+    sceneLabel: '年こしの 夜と 雪',
+    ids: ['oomisoka', 'hatsuhinode'],
   },
 };
 

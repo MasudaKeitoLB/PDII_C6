@@ -1,0 +1,25 @@
+name: いがぐり
+palette:
+k #1E1B18 りんかく・目
+g #A8C24A いが
+G #6E8F2E いがの かげ
+c #B8703A くり
+C #7A4420 くりの かげ
+l #EBC792 ひかり
+grid:
+......k..k......
+...k..kkkk..k...
+....kggggGgk....
+.k.kGgggggggk.k.
+..kggggkkggGgk..
+..gggkkcckkggg..
+kkggklccccCkggkk
+.kGklccccccCkgk.
+.kgkckkcckkCkGk.
+kkgkckkcckkCkGkk
+..gkllllllllkG..
+..kgkkkkkkkkGk..
+.k.kgggggGGGk.k.
+....kgGgGGGk....
+...k..kkkk..k...
+......k..k......
