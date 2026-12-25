@@ -135,7 +135,7 @@ export function PersonPanel({ view, person, onBack, backLabel }: PersonPanelProp
 
   if (step === 'removed') {
     return (
-      <DoneScreen key="removed" view={view} title="ともだちを やめました" heading="やめました" person={person} buttons={<Button onClick={onBack}>おわる</Button>}>
+      <DoneScreen key="removed" view={view} title="ともだちを やめました" heading="やめました" pose="stand" buttons={<Button onClick={onBack}>おわる</Button>}>
         <Lead>{person.nickname}さんには 知らせていません</Lead>
       </DoneScreen>
     );
@@ -145,20 +145,20 @@ export function PersonPanel({ view, person, onBack, backLabel }: PersonPanelProp
       <DoneScreen
         key="blocked"
         view={view}
-        title="受け取らない に しました"
+        title="受け取らないように しました"
         heading={
           <>
-            受け取らない
+            受け取らないように
             <br />
-            に しました
+            しました
           </>
         }
-        person={undefined}
+        pose="stand"
         buttons={<Button onClick={onBack}>おわる</Button>}
       >
         <Lead>{person.nickname}さんには 知らせていません</Lead>
         {step === 'reported' && <Lead>運営の 人には 知らせました。見て 確かめます</Lead>}
-        <Note className={s.gapNote}>ともだちの 画面の「設定」から もとに もどせます</Note>
+        <Note className={s.gapNote}>「ともだち」の 設定で 元に 戻せます</Note>
       </DoneScreen>
     );
   }
@@ -199,7 +199,7 @@ export function PersonPanel({ view, person, onBack, backLabel }: PersonPanelProp
       footer={canThank ? <Button onClick={() => setStep('thank')}>ありがとうを 送る</Button> : undefined}
       overlay={
         asking && (
-          <Dialog label={asking === 'remove' ? 'ともだちを やめる 確認' : '受け取らない の 確認'} onClose={() => setAsking(null)}>
+          <Dialog label={asking === 'remove' ? 'ともだちを やめる 確認' : '受け取らないように する 確認'} onClose={() => setAsking(null)}>
             <div className={s.confirm}>
               {asking === 'remove' ? (
                 <>
@@ -208,7 +208,7 @@ export function PersonPanel({ view, person, onBack, backLabel }: PersonPanelProp
                 </>
               ) : (
                 <>
-                  <p className={s.confirmTitle}>{person.nickname}さんからの ものを 受け取らない に しますか？</p>
+                  <p className={s.confirmTitle}>{person.nickname}さんからは 受け取らないように しますか？</p>
                   <p className={s.confirmText}>申しこみも ありがとうも とどかなく なります。相手には 知らせません</p>
                 </>
               )}
@@ -242,7 +242,7 @@ export function PersonPanel({ view, person, onBack, backLabel }: PersonPanelProp
       <ActMessage>{message}</ActMessage>
       <div className={s.rows}>
         {isFriend && <RowButton icon={<Mark>別</Mark>} label="ともだちを やめる" onClick={() => setAsking('remove')} />}
-        <RowButton icon={<Mark>止</Mark>} label="受け取らない に する" onClick={() => setAsking('block')} />
+        <RowButton icon={<Mark>止</Mark>} label="受け取らないように する" onClick={() => setAsking('block')} />
       </div>
       <Note className={s.gapNote}>どちらも 相手には 知らせません</Note>
     </SocialScreen>

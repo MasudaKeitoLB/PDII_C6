@@ -31,7 +31,7 @@ type ScreenProps = ComponentProps<typeof Screen>;
 export function SocialScreen({ view, children, ...props }: ScreenProps & { view: SocialView }) {
   return (
     <Screen {...props}>
-      {view.demo && <p className={s.demoTag}>見本の 相手と 会です</p>}
+      {view.demo && <p className={props.onBack ? `${s.demoTag} ${s.demoTagBeside}` : s.demoTag}>見本の 相手です</p>}
       {view.phase === 'offline' && view.home && view.userId && (
         <div className={s.offlineNote} role="status">
           <p>いまは つながりません。前に 受けとった 記録を 見せています</p>
@@ -313,11 +313,11 @@ export function thanksTime(at: string, today: Date = now()): string {
 }
 
 /** おわりの 画面（送りました・つながりました など） */
-export function DoneScreen({ view, title, heading, children, buttons, person }: { view: SocialView; title: string; heading: ReactNode; children?: ReactNode; buttons: ReactNode; person?: SocialPerson }) {
+export function DoneScreen({ view, title, heading, children, buttons, person, pose = 'cheer' }: { view: SocialView; title: string; heading: ReactNode; children?: ReactNode; buttons: ReactNode; person?: SocialPerson; pose?: HeroPose }) {
   return (
     <SocialScreen key="done" view={view} title={title} background="kinari" footer={buttons}>
       <div className={s.doneScene} aria-hidden="true">
-        <DressedHero look={person?.look ?? { hat: null, cloth: null, tool: null }} pose="cheer" />
+        <DressedHero look={person?.look ?? { hat: null, cloth: null, tool: null }} pose={pose} />
       </div>
       <div className={s.done}>
         <Heading>{heading}</Heading>

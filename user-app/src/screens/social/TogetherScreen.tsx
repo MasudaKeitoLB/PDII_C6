@@ -49,7 +49,7 @@ export function TogetherScreen() {
       mark="友"
       tone={s.toneGreen}
       label="ともだち"
-      text={now && now.friends.length > 0 ? `${now.friends.length}人` : '番号を 教え合って つながる'}
+      text={now && now.friends.length > 0 ? `${now.friends.length}人` : '番号を 教え合う'}
       news={now && now.incoming.length > 0 ? `申しこみが ${now.incoming.length}件` : undefined}
       route="together-friends"
     />,

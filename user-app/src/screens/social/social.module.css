@@ -15,6 +15,11 @@
   font-weight: 700;
   color: var(--color-gold-text);
 }
+/* 戻る ボタンが ある 画面では、その 右に ならべる（中身を 下げない） */
+.demoTagBeside {
+  position: relative;
+  margin: -53px 0 17px auto;
+}
 
 .offlineNote {
   display: flex;

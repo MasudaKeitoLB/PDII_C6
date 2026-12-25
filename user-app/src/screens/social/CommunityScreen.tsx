@@ -5,7 +5,7 @@ import { Dialog } from '../../components/Dialog';
 import pressable from '../../components/pressable.module.css';
 import { ProgressBar } from '../../components/ProgressBar';
 import { RowButton } from '../../components/RowButton';
-import { Heading, Lead, Note, Screen } from '../../components/Screen';
+import { Heading, Lead, Note } from '../../components/Screen';
 import { useAppState, useUser } from '../../flow/AppState';
 import { useSocial } from '../../flow/useSocial';
 import { formatSteps } from '../../lib/health';
@@ -33,7 +33,7 @@ interface NewClub {
 }
 
 const goalNote = (goal: number) => CLUB_GOALS.find((g) => g.steps === goal)?.note ?? `${formatSteps(goal)}歩で 1つ`;
-const WRONG = '番号が ちがうようです。もう一度 見くらべてください';
+const WRONG = '番号が ちがうようです';
 const JOIN_TEXTS = {
   invalid: WRONG,
   none: 'この 番号の 会は ありません',
@@ -43,14 +43,15 @@ const JOIN_TEXTS = {
 };
 
 /** できた てまりを みんなで 喜ぶ（目標に 届いたあと、はじめて 会を 開いたとき） */
-function Celebration({ club, count, onClose }: { club: Club; count: number; onClose: () => void }) {
+function Celebration({ view, club, count, onClose }: { view: ReadyView; club: Club; count: number; onClose: () => void }) {
   const user = useUser();
   useEffect(() => playSound('areaClear'), []);
   const { hat, cloth, tool } = playOf(user).look;
   const looks = [club.members[0]?.look, { hat, cloth, tool }, club.members[1]?.look].filter((x) => x !== undefined);
   return (
-    <Screen
+    <SocialScreen
       key="celebration"
+      view={view}
       title="てまりが できました"
       background="navy"
       footer={
@@ -68,13 +69,13 @@ function Celebration({ club, count, onClose }: { club: Club; count: number; onCl
           ))}
         </div>
         <p className={s.partyText}>
-          {clubNameText(club.name)}の {club.people}人で
+          {clubNameText(club.name)}の みんなで
           <br />
           {count > 1 ? `${count}つ できました` : `${formatSteps(club.goal)}歩 歩きました`}
         </p>
         <p className={s.partySub}>これまでに できた てまり {club.made}つ</p>
       </div>
-    </Screen>
+    </SocialScreen>
   );
 }
 
@@ -176,7 +177,7 @@ export function CommunityScreen() {
 
   if (club) {
     const fresh = newTemari(view.seen, club);
-    if (fresh > 0) return <Celebration club={club} count={fresh} onClose={() => markTemariSeen(view.userId)} />;
+    if (fresh > 0) return <Celebration view={view} club={club} count={fresh} onClose={() => markTemariSeen(view.userId)} />;
     if (step.at === 'person') return <PersonPanel view={view} person={step.person} onBack={() => go({ at: 'members' })} />;
     if (step.at === 'thank') return <SendThanks view={view} to="club" onBack={toTop} onDone={toTop} />;
     if (step.at === 'number') {
@@ -199,7 +200,7 @@ export function CommunityScreen() {
               <PersonRow key={p.id} person={p} onClick={() => go({ at: 'person', person: p })} />
             ))}
           </div>
-          {club.hidden > 0 && <Note className={s.gapNote}>受け取らない に した人が {club.hidden}人 います</Note>}
+          {club.hidden > 0 && <Note className={s.gapNote}>受け取らないように した人が {club.hidden}人 います</Note>}
         </SocialScreen>
       );
     }
@@ -211,7 +212,7 @@ export function CommunityScreen() {
   const terms = (hidden: number) => (
     <>
       <SeenList shown={['呼び名・レベル・着がえ', 'みんなの 歩数の 合計']} hidden={['ひとりずつの 歩数', 'お名前・体の 記録・施設']} />
-      {hidden > 0 && <p className={s.warn}>受け取らない に した人が {hidden}人 います</p>}
+      {hidden > 0 && <p className={s.warn}>受け取らないように した人が {hidden}人 います</p>}
       <Note className={s.gapNote}>{view.demo ? '見本では、入ってから 歩いた分を すぐに 数えます' : '入った つぎの日から 歩いた分を 数えます'}。いつでも ぬけられます</Note>
     </>
   );

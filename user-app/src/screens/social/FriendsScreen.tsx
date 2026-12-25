@@ -19,7 +19,7 @@ type Step =
   | { at: 'list' | 'number' | 'enter' | 'sent' | 'settings' | 'blocked' | 'outgoing' }
   | { at: 'answer' | 'person' | 'connected'; person: SocialPerson };
 
-const WRONG = '番号が ちがうようです。もう一度 見くらべてください';
+const WRONG = '番号が ちがうようです';
 
 /** G-03 ともだち（S-03）：番号を 教え合い、相手が 承知したら つながる。見えるのは 呼び名・レベル・着がえ だけ */
 export function FriendsScreen() {
@@ -76,7 +76,7 @@ export function FriendsScreen() {
         <Lead>知っている人なら「つながる」を 押してください</Lead>
         <Note className={s.gapNote}>ことわっても 相手には 知らせません</Note>
         <div className={s.rows}>
-          <RowButton icon={<Mark>止</Mark>} label="受け取らない に する" onClick={() => go({ at: 'person', person })} />
+          <RowButton icon={<Mark>止</Mark>} label="受け取らないように する" onClick={() => go({ at: 'person', person })} />
         </div>
       </SocialScreen>
     );
@@ -140,7 +140,7 @@ export function FriendsScreen() {
         invalid: WRONG,
         self: 'これは あなたの 番号です。相手の 番号を 入れてください',
         friend: 'もう ともだちに なっている人です',
-        blocked: '受け取らない に している人です。「設定」から もとに もどせます',
+        blocked: '受け取らないように している人です。設定で 元に 戻せます',
         limit: 'きょうは ここまでです。あしたから また 送れます',
         full: `ともだちは ${SOCIAL_RULES.friendsMax}人までです`,
         connected: '',
@@ -209,7 +209,7 @@ export function FriendsScreen() {
     return (
       <SocialScreen key="blocked" view={view} title="受け取らない人" onBack={() => go({ at: home.number === null ? 'list' : 'settings' })}>
         <Heading>受け取らない人</Heading>
-        {home.blocked.length === 0 ? <Lead>いまは だれも いません</Lead> : <Lead>もとに もどしても 相手には 知らせません</Lead>}
+        {home.blocked.length === 0 ? <Lead>いまは だれも いません</Lead> : <Lead>元に 戻しても 相手には 知らせません</Lead>}
         <ActMessage>{message}</ActMessage>
         <ul className={s.blockedList}>
           {home.blocked.map((b) => (
@@ -219,10 +219,10 @@ export function FriendsScreen() {
                 type="button"
                 className={`${pressable.pressable} ${pressable.shallow} ${s.smallButton}`}
                 disabled={view.busy}
-                aria-label={`${b.nickname}さんを もとに もどす`}
+                aria-label={`${b.nickname}さんを 元に 戻す`}
                 onClick={() => act('unblock', { p_person: b.id })}
               >
-                もどす
+                戻す
               </button>
             </li>
           ))}
