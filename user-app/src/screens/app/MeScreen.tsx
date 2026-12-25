@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import facilityIcon from '../../assets/icon/facility.svg';
+import noticeIcon from '../../assets/icon/menu-notice.svg';
+import tutorialIcon from '../../assets/icon/menu-tutorial.svg';
 import flagIcon from '../../assets/icon/tab-adventure.svg';
 import meIcon from '../../assets/icon/tab-me.svg';
 import heroSmall from '../../assets/sprite/hero-small.svg';
@@ -14,6 +16,8 @@ import { formatSteps } from '../../lib/health';
 import { dressedHero } from '../../lib/heroLook';
 import { playOf } from '../../lib/play';
 import { onOffLabel, togglePreference } from '../../lib/preferences';
+import { serverConfig } from '../../lib/serverConfig';
+import { shareTargetsOf } from '../../lib/shareTargets';
 import { startNextLap } from '../../lib/store';
 import type { TextSize } from '../../lib/types';
 import s from './me.module.css';
@@ -27,7 +31,8 @@ export const TEXT_SIZE_LABEL: Record<TextSize, string> = { normal: 'ふつう', 
 export function MeScreen() {
   const { navigate } = useAppState();
   const user = useUser();
-  const sharedCount = (['facility', 'careManager'] as const).filter((t) => user.shares[t].agreed).length;
+  // 担当の方が まだ いない人の 同意は 数えない（だれも 見ていないのに「2か所」と 出さない）
+  const sharedCount = shareTargetsOf(user, serverConfig.status === 'on').filter((t) => t.registered && user.shares[t.id].agreed).length;
   const [confirmLap, setConfirmLap] = useState(false);
   const lapReady = canStartLap(user.game);
   const prefs = usePreferences();
@@ -147,24 +152,8 @@ export function MeScreen() {
           onClick={() => navigate('me-share')}
         />
         <RowButton icon={<img src={meIcon} alt="" />} label="お名前・身長・体重" onClick={() => navigate('me-profile')} />
-        <RowButton
-          icon={
-            <span className={s.textSizeIcon} aria-hidden="true">
-              知
-            </span>
-          }
-          label="お知らせ"
-          onClick={() => navigate('me-notices')}
-        />
-        <RowButton
-          icon={
-            <span className={s.textSizeIcon} aria-hidden="true">
-              ？
-            </span>
-          }
-          label="使い方を 見る"
-          onClick={() => navigate('tutorial')}
-        />
+        <RowButton icon={<img src={noticeIcon} alt="" />} label="お知らせ" onClick={() => navigate('me-notices')} />
+        <RowButton icon={<img src={tutorialIcon} alt="" />} label="使い方を 見る" onClick={() => navigate('tutorial')} />
       </div>
     </Screen>
   );

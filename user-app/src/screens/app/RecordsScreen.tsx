@@ -1,8 +1,9 @@
 import calorieIcon from '../../assets/icon/calorie.svg';
 import distanceIcon from '../../assets/icon/distance-small.svg';
-import starIcon from '../../assets/icon/star.svg';
+import stampIcon from '../../assets/icon/menu-stamp.svg';
+import titleIcon from '../../assets/icon/menu-title.svg';
+import walktestIcon from '../../assets/icon/menu-walktest.svg';
 import stepsIcon from '../../assets/icon/steps-small.svg';
-import flagIcon from '../../assets/icon/tab-adventure.svg';
 import { RowButton } from '../../components/RowButton';
 import { Heading, Screen } from '../../components/Screen';
 import { SegmentedControl } from '../../components/SegmentedControl';
@@ -80,9 +81,9 @@ export function RecordsScreen({ period }: { period: Period }) {
         </div>
       </section>
       <div className={s.links}>
-        <RowButton icon={<img src={flagIcon} alt="" />} label="毎日の スタンプ" onClick={() => navigate('records-stamps')} />
-        <RowButton icon={<img src={starIcon} alt="" />} label="称号" value={news.records ? '新しい' : undefined} onClick={() => navigate('records-titles')} />
-        <RowButton icon={<img src={stepsIcon} alt="" />} label="歩く力の 記録" onClick={() => navigate('records-walktest')} />
+        <RowButton icon={<img src={stampIcon} alt="" />} label="毎日の スタンプ" onClick={() => navigate('records-stamps')} />
+        <RowButton icon={<img src={titleIcon} alt="" />} label="称号" value={news.records ? '新しい' : undefined} onClick={() => navigate('records-titles')} />
+        <RowButton icon={<img src={walktestIcon} alt="" />} label="歩く力の 記録" onClick={() => navigate('records-walktest')} />
       </div>
     </Screen>
   );
