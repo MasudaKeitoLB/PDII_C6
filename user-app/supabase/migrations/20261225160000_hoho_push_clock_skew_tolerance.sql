@@ -20,6 +20,8 @@
 --
 -- かえないこと：値が おかしいもの（範囲の外の 目標・知らない種類 など）と、登録の前日より 前・あさってより 先の 日の歩数は 受けとらない
 --   （日付の ずれた歩数は、端末が 正しい日に 移して 送りなおす）。同じものを 何度 送っても 同じ結果に なること。
+-- ・ただし joined の しるしが ある 日（H-02。同じ人の べつの記録から まとめた 歩数）は、登録より 前でも 400日前まで 受けとる。
+--   圏外で 先に 歩きはじめた 端末が、あとから つながることが あるため。
 --
 -- 20261218100000_hoho_goal_sync.sql の あとに 流す。それより 前の SQL を 流しなおしたときは、この SQL も もう一度 流す。
 -- 何度流しても 同じ結果になる。1つの begin〜commit なので、途中で失敗したら 何も入らない。
@@ -157,7 +159,7 @@ $$;
 -- ---------- 端末からの 変更の 受けとり（20261218100000 の 版を 置きかえる） ----------
 
 -- 変更をまとめて 受けとる（最大200件。2回送っても 増えない）。
---   day：{type, date, steps, at}　その端末の その日の合計。大きいほうを残す
+--   day：{type, date, steps, at, joined}　その端末の その日の合計。大きいほうを残す
 --   game：{type, game, at}　（累計の歩数, 何巡り目）が 大きいほうを残す
 --   profile：{type, profile:{name, nickname, heightCm, weightKg, textSize}, changedAt, after}　古くないときだけ
 --   goal：{type, dailyGoalSteps, changedAt, after}　目標の 変更日時より 古くないときだけ
@@ -211,7 +213,7 @@ begin
         v_day := (c ->> 'date')::date;
         v_steps := (c ->> 'steps')::integer;
         v_at := least(coalesce((c ->> 'at')::timestamptz, v_now), v_now);
-        if v_day < v_lo or v_day > v_hi then
+        if v_day < (case when c ->> 'joined' = 'true' then least(v_lo, v_hi - 401) else v_lo end) or v_day > v_hi then
           raise exception 'date out of range';
         end if;
         insert into hoho.daily_records (user_id, day, device_id, steps, recorded_at, received_at)

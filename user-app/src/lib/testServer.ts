@@ -13,6 +13,7 @@ export interface Person {
   profile: Args;
   registeredAt: number;
   createdNo: number;
+  createdAt: number;
   profileChangedAt: number;
   goalChangedAt: number | null;
   facilityId: string | null;
@@ -55,7 +56,7 @@ export class ModelServer implements TestServer {
         if (!owner) return { status: 'invalid_token' };
         const person = this.people.get(owner.user)!;
         const user = this.payload(person, owner.device);
-        return this.old ? { status: 'ok', user } : { status: 'ok', user, stepsTotal: this.total(person.id), now: iso(now) };
+        return this.old ? { status: 'ok', user } : { status: 'ok', user, stepsTotal: this.total(person.id), now: iso(now), hasOlder: this.hasOlder(person, now) };
       }
       case 'hoho_pull_goal': {
         const owner = this.tokens.get(a.p_token);
@@ -70,6 +71,13 @@ export class ModelServer implements TestServer {
         return { status: 'ok' };
     }
     return undefined;
+  }
+
+  /** hoho.has_older_self（20261225110000） */
+  private hasOlder(me: Person, now: number): boolean {
+    const same = [...this.people.values()].filter((p) => nameKey(p.profile.name) === nameKey(me.profile.name));
+    if (same.filter((p) => p.createdAt > now - DAY).length > 5) return false;
+    return same.some((p) => p.createdNo < me.createdNo && p.profile.birthday === me.profile.birthday && (p.profile.letter === null || p.profile.letter === me.profile.letter));
   }
 
   total(id: string): number {
@@ -92,6 +100,7 @@ export class ModelServer implements TestServer {
       profile,
       registeredAt,
       createdNo: this.people.size,
+      createdAt: now,
       profileChangedAt: registeredAt,
       goalChangedAt: null,
       facilityId,
@@ -147,7 +156,8 @@ export class ModelServer implements TestServer {
 
   private apply(p: Person, device: string, c: Args, now: number) {
     if (c.type === 'day') {
-      if (c.date < jstDay(p.registeredAt - DAY) || c.date > jstDay(now + DAY) || !(c.steps >= 0 && c.steps <= 100_000)) throw new Error('bad day');
+      const first = jstDay(c.joined === true ? Math.min(p.registeredAt - DAY, now - 400 * DAY) : p.registeredAt - DAY);
+      if (c.date < first || c.date > jstDay(now + DAY) || !(c.steps >= 0 && c.steps <= 100_000)) throw new Error('bad day');
       const days = (p.steps[device] ??= {});
       days[c.date] = Math.max(days[c.date] ?? 0, c.steps);
     } else if (c.type === 'game') {
