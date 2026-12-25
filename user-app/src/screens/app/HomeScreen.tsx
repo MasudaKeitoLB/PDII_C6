@@ -28,6 +28,7 @@ import { dressedHero } from '../../lib/heroLook';
 import { SCENE_WIDTH, SKY_CROP, homeSceneHeight, numberEm } from '../../lib/homeFit';
 import { playOf, pointBalance } from '../../lib/play';
 import type { EnemyId } from '../../lib/types';
+import { HomeExtras } from '../content/HomeExtras';
 import { TutorialInvite } from '../quest/TutorialInvite';
 import s from './app.module.css';
 
@@ -249,6 +250,8 @@ export function HomeScreen() {
           </p>
         </div>
       </section>
+      {/* お知らせ（S-12）と 広告の 1枠（S-10）。無いときは 何も 出ない */}
+      <HomeExtras />
     </Screen>
   );
 }

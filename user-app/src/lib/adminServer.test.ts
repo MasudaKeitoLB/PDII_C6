@@ -34,6 +34,7 @@ test('parseAdminAccount：正常なアカウント情報を読み取り、不正
     facilityId: 'temari-01',
   });
 
+  assert.equal(parseAdminAccount({ id: 'u', name: '中野 誠', role: 'operator', organization: '歩歩の 運営', facilityId: '-' })?.role, 'operator');
   assert.equal(parseAdminAccount({ id: 'x', name: 'A', role: 'unknown', organization: 'O', facilityId: 'F' }), null);
   assert.equal(parseAdminAccount({ id: '', name: 'A', role: 'staff', organization: 'O', facilityId: 'F' }), null);
   assert.equal(parseAdminAccount(null), null);

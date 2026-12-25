@@ -1,0 +1,486 @@
+/* 広告・特典・お知らせ・歩く力の 記録（利用者の 画面）。文字は --fs-* で 大きさの 設定に ついていく */
+
+/* ---------- 札（ホームの 広告・特典の 一覧） ---------- */
+
+.adSlot {
+  margin-top: 22px;
+}
+.adLabel {
+  font-size: var(--fs-note-sm);
+  line-height: 1.4;
+  color: var(--color-sumi-soft);
+}
+.adSlot > .adLabel {
+  margin-bottom: 6px;
+}
+.card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 78px;
+  padding: 12px 14px;
+  border-radius: var(--radius-control);
+  text-align: left;
+}
+.cardText {
+  word-break: auto-phrase;
+}
+/* アプリの 決まった 文は 空白で 区切ってあるので、空白の 所だけで 折る（ひらがなが 続くと auto-phrase は 言葉の 途中で 折る） */
+.toggleLabel,
+.testText {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.cardText {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.cardTitle {
+  font-size: var(--fs-item-title);
+  line-height: 1.35;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.cardShop {
+  font-size: var(--fs-note);
+  line-height: 1.35;
+  color: var(--color-sumi-soft);
+  overflow-wrap: anywhere;
+}
+.cardState {
+  margin-top: 2px;
+  font-size: var(--fs-note);
+  line-height: 1.35;
+  font-weight: 700;
+  color: var(--color-green);
+}
+.card[data-faded] {
+  background: var(--color-sand);
+}
+.card[data-faded] .cardState {
+  color: var(--color-sumi-soft);
+}
+
+/* ---------- 大きく 見せる ---------- */
+
+/* 画面 全体に 重ねる 台（ホームの 広告）。下のタブより 上 */
+.cover {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+}
+.detail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 12px;
+  text-align: center;
+}
+.detail > .adLabel {
+  margin-bottom: 16px;
+}
+.detailTitle {
+  margin-top: 14px;
+  font-size: var(--fs-heading);
+  line-height: 1.4;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.detailShop {
+  margin-top: 4px;
+  font-size: var(--fs-body);
+  line-height: 1.5;
+  font-weight: 700;
+  color: var(--color-sumi-soft);
+  overflow-wrap: anywhere;
+}
+.detailText {
+  align-self: stretch;
+  margin-top: 16px;
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.detailPeriod {
+  margin-top: 12px;
+  font-size: var(--fs-note);
+  line-height: var(--lh-note);
+  color: var(--color-sumi-soft);
+}
+.sample {
+  align-self: stretch;
+  margin-top: 16px;
+  padding: 10px 14px;
+  border: 2px dashed var(--color-sumi-soft);
+  border-radius: 12px;
+  font-size: var(--fs-note);
+  line-height: 1.5;
+  font-weight: 700;
+  text-align: center;
+  color: var(--color-sumi-soft);
+}
+.cost {
+  margin-top: 14px;
+  padding: 4px 20px 6px;
+  border: 2px solid var(--color-gold-line);
+  border-radius: 28px;
+  background: var(--color-gold-pale);
+  font-size: var(--fs-note);
+  line-height: 1.4;
+  font-weight: 700;
+  color: var(--color-gold-text);
+}
+.cost strong {
+  font-size: var(--fs-heading);
+}
+.shortNote {
+  align-self: stretch;
+  text-align: center;
+  margin-top: 16px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--color-sand);
+  font-size: var(--fs-note);
+  line-height: 1.5;
+}
+.link {
+  align-self: stretch;
+  margin-top: 24px;
+}
+.linkButton {
+  display: grid;
+  place-items: center;
+  min-height: 60px;
+  padding: 8px 12px 10px;
+  border-radius: var(--radius-control);
+  font-size: var(--fs-item-title);
+  line-height: 1.35;
+  font-weight: 700;
+  text-decoration: none;
+}
+.linkHost {
+  margin-top: 14px;
+  font-size: var(--fs-note-sm);
+  line-height: 1.5;
+  color: var(--color-hint);
+  overflow-wrap: anywhere;
+}
+
+/* ---------- ホームの お知らせ ---------- */
+
+/* 空の 上に 重ねる（歩数や 主人公を 下へ 押さない）。「わかりました」で 消える */
+.homeNotice {
+  position: absolute;
+  top: calc(var(--safe-top) + 4px);
+  left: 12px;
+  right: 12px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 12px 14px 16px;
+  border: var(--border-ink) solid var(--color-sumi);
+  border-radius: 18px;
+  background: var(--color-white);
+}
+.homeNoticeText {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--fs-note);
+  line-height: 1.45;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.homeNoticeButton {
+  flex: none;
+  min-height: 56px;
+  padding: 4px 14px 7px;
+  border-radius: 14px;
+  font-size: var(--fs-note-sm);
+  font-weight: 700;
+}
+
+/* ---------- 特典の 画面 ---------- */
+
+.points {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  margin-top: 16px;
+  padding: 12px 18px;
+  border-radius: var(--radius-card);
+  background: var(--color-sand);
+  font-size: var(--fs-note);
+  line-height: 1.5;
+  font-weight: 700;
+}
+.points strong {
+  font-size: var(--fs-heading);
+}
+.lead {
+  margin-top: 10px;
+  font-size: var(--fs-note);
+  line-height: var(--lh-note);
+  color: var(--color-sumi-soft);
+}
+.section {
+  margin-top: 26px;
+}
+.sectionTitle {
+  font-size: var(--fs-label);
+  line-height: 1.4;
+  font-weight: 700;
+}
+.cards {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 12px;
+}
+.state {
+  margin-top: 20px;
+  padding: 16px 18px;
+  border-radius: var(--radius-card);
+  background: var(--color-sand);
+  font-size: var(--fs-body);
+  line-height: 1.6;
+}
+.state button {
+  margin-top: 12px;
+}
+
+/* お店で 見せる 画面 */
+.ticket {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 18px;
+  padding: 18px 16px 20px;
+  border: var(--border-ink) solid var(--color-sumi);
+  border-radius: 20px;
+  background: var(--color-gold-pale);
+  text-align: center;
+}
+.ticket[data-used] {
+  border-color: var(--color-line);
+  background: var(--color-sand);
+}
+.ticketCodeLabel {
+  margin-top: 16px;
+  font-size: var(--fs-note);
+  line-height: 1.4;
+  color: var(--color-sumi-soft);
+}
+.ticketCode {
+  font-family: var(--font-latin);
+  font-size: 52px;
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  margin-right: -0.12em;
+}
+.usedMark {
+  margin-top: 14px;
+  padding: 6px 22px 8px;
+  border: 3px solid var(--color-sumi-soft);
+  border-radius: 14px;
+  font-size: var(--fs-heading);
+  line-height: 1.3;
+  font-weight: 700;
+  color: var(--color-sumi-soft);
+}
+.how {
+  margin-top: 10px;
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  white-space: pre-line;
+}
+
+/* ---------- 確認の 窓 ---------- */
+
+.confirm {
+  text-align: center;
+}
+.confirmTitle {
+  font-size: var(--fs-choice);
+  line-height: 1.45;
+  font-weight: 700;
+}
+.confirmText {
+  margin-top: 12px;
+  font-size: var(--fs-note);
+  line-height: 1.6;
+  color: var(--color-sumi-soft);
+  white-space: pre-line;
+}
+.confirmButtons {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin-top: 22px;
+}
+.confirmButtons > button {
+  min-height: 62px;
+  padding-inline: 14px;
+  font-size: var(--fs-item-title);
+}
+
+/* ---------- お知らせの 設定 ---------- */
+
+.toggles {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 20px;
+}
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 78px;
+  padding: 10px 14px 12px 16px;
+  border-radius: var(--radius-control);
+  text-align: left;
+}
+.toggleLabel {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--fs-item-title);
+  line-height: 1.35;
+  font-weight: 700;
+}
+.toggleState {
+  flex: none;
+  min-width: 2.6em;
+  padding: 4px 10px 6px;
+  border: 2px solid var(--color-line);
+  border-radius: 12px;
+  background: var(--color-sand);
+  font-size: var(--fs-item-title);
+  line-height: 1.3;
+  font-weight: 700;
+  text-align: center;
+  color: var(--color-sumi-soft);
+}
+.toggle[aria-pressed='true'] .toggleState {
+  border-color: var(--color-green);
+  background: var(--color-green-pale);
+  color: var(--color-green);
+}
+.panel {
+  margin-top: 26px;
+  padding: 16px 18px 18px;
+  border: var(--border-line) solid var(--color-line);
+  border-radius: 19px;
+}
+.panelText {
+  margin-top: 8px;
+  font-size: var(--fs-note);
+  line-height: var(--lh-note);
+  color: var(--color-sumi-soft);
+}
+.panel > button {
+  margin-top: 14px;
+}
+.steps {
+  margin: 10px 0 0;
+  padding-left: 1.5em;
+  font-size: var(--fs-note);
+  line-height: 1.6;
+}
+.steps li + li {
+  margin-top: 6px;
+}
+.list {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.listItem {
+  padding: 12px 0;
+  border-top: 1px solid var(--color-line);
+  font-size: var(--fs-note);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.listItem time {
+  display: block;
+  font-size: var(--fs-note-sm);
+  color: var(--color-hint);
+}
+
+/* ---------- 歩く力の 記録 ---------- */
+
+.testCard {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 14px 14px 16px 18px;
+  border-radius: var(--radius-control);
+  text-align: left;
+}
+.testText {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.testLabel {
+  font-size: var(--fs-item-title);
+  line-height: 1.35;
+  font-weight: 700;
+}
+.testValue {
+  font-size: 34px;
+  line-height: 1.25;
+  font-weight: 700;
+}
+.testChange {
+  font-size: var(--fs-note);
+  line-height: 1.4;
+  color: var(--color-sumi-soft);
+}
+.history {
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.historyItem {
+  padding: 14px 0 16px;
+  border-top: 1px solid var(--color-line);
+}
+.historyHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  font-size: var(--fs-body);
+  line-height: 1.5;
+}
+.historyHead strong {
+  font-size: var(--fs-choice);
+}
+.bar {
+  height: 14px;
+  margin-top: 6px;
+  border-radius: 7px;
+  background: var(--color-bar);
+}
+.historyNote {
+  margin-top: 8px;
+  font-size: var(--fs-note);
+  line-height: 1.5;
+  color: var(--color-sumi-soft);
+  overflow-wrap: anywhere;
+}

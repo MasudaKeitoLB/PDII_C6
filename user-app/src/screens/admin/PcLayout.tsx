@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import meIcon from '../../assets/icon/tab-me.svg';
+import recordsIcon from '../../assets/icon/tab-records.svg';
 import { useAppState } from '../../flow/AppState';
 import { ROLE_LABEL } from '../../lib/admin';
 import type { AdminAccount } from '../../lib/types';
@@ -37,18 +38,38 @@ export function PcLayout({ title, account, topBar, overlay, children }: PcLayout
           <span className={s.sideLogoMark}>歩歩</span>
           <span className={s.sideLogoText}>管理者画面</span>
         </p>
-        <a
-          href="#admin-pc-list"
-          className={s.menuItem}
-          aria-current={route === 'admin-pc-list' ? 'page' : undefined}
-          onClick={(e) => {
-            e.preventDefault();
-            navigate('admin-pc-list');
-          }}
-        >
-          <img className={s.menuIcon} src={meIcon} alt="" />
-          利用者の一覧
-        </a>
+        {/* 運営者は 利用者の 記録を 見られないので、一覧を 出さない（S-14） */}
+        {account.role !== 'operator' && (
+          <a
+            href="#admin-pc-list"
+            className={s.menuItem}
+            data-off={route === 'admin-pc-walktest' || undefined}
+            aria-current={route === 'admin-pc-list' ? 'page' : undefined}
+            onClick={(e) => {
+              e.preventDefault();
+              navigate('admin-pc-list');
+            }}
+          >
+            <img className={s.menuIcon} src={meIcon} alt="" />
+            利用者の一覧
+          </a>
+        )}
+        {account.role === 'operator' && (
+          <a href="#admin-pc-contents" className={s.menuItem} aria-current="page">
+            おだい・広告・特典
+          </a>
+        )}
+        {account.role === 'staff' && (
+          <a
+            href="#admin-pc-walktest"
+            className={s.menuItem}
+            data-off={route !== 'admin-pc-walktest' || undefined}
+            aria-current={route === 'admin-pc-walktest' ? 'page' : undefined}
+          >
+            <img className={s.menuIcon} src={recordsIcon} alt="" />
+            歩く力の 記録
+          </a>
+        )}
         <div className={s.account}>
           <p className={s.accountName}>{account.name}</p>
           {account.organization !== roleLabel && <p className={s.accountOrg}>{account.organization}</p>}

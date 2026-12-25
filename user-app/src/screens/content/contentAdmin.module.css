@@ -1,0 +1,486 @@
+/* 管理者画面（PC）：おだい・広告・特典の 登録（AP-04）と 歩く力の 記録の 入力（AP-05） */
+
+.unavailable {
+  margin-top: 32px;
+  padding: 24px;
+  border-radius: var(--radius-card);
+  background: var(--color-sand);
+  font-size: 17px;
+  line-height: 1.6;
+}
+.message {
+  margin-top: 20px;
+  padding: 14px 18px;
+  border: 2px solid var(--color-green);
+  border-radius: 12px;
+  background: var(--color-green-pale);
+  font-size: 16px;
+  line-height: 1.5;
+  font-weight: 700;
+}
+.message[data-bad] {
+  border-color: var(--color-vermilion);
+  background: var(--color-white);
+}
+
+/* ---------- ボタン ---------- */
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+.button {
+  min-height: 44px;
+  padding: 6px 18px 9px;
+  border-radius: 12px;
+  font-size: 16px;
+  line-height: 1.3;
+  font-weight: 700;
+  white-space: nowrap;
+  --depth: 3px;
+}
+.main {
+  background: var(--color-green);
+  color: var(--color-white);
+}
+.button:disabled {
+  opacity: 0.55;
+}
+
+/* ---------- 一覧 ---------- */
+
+.row .buttons {
+  justify-content: flex-end;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-top: 26px;
+}
+.filters {
+  display: flex;
+  gap: 10px;
+}
+.list {
+  margin: 22px 0 0;
+  padding: 0;
+  border: 2px solid var(--color-line);
+  border-radius: var(--radius-card);
+  list-style: none;
+}
+.row {
+  display: grid;
+  grid-template-columns: 76px minmax(200px, 1fr) 200px 330px;
+  align-items: center;
+  gap: 18px;
+  padding: 16px 20px;
+}
+.row + .row {
+  border-top: 1px solid var(--color-line);
+}
+@media (max-width: 1150px) {
+  .row {
+    grid-template-columns: 76px minmax(0, 1fr);
+  }
+  .row > :nth-child(n + 3) {
+    grid-column: 2;
+  }
+  .row .buttons {
+    justify-content: flex-start;
+  }
+}
+.kind {
+  padding: 4px 0 5px;
+  border: 1.5px solid var(--color-line);
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 700;
+  text-align: center;
+  color: var(--color-sumi-soft);
+}
+.rowTitle {
+  font-size: 17px;
+  line-height: 1.4;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.rowSub {
+  margin-top: 3px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--color-sumi-soft);
+}
+.status {
+  font-size: 15px;
+  line-height: 1.4;
+  font-weight: 700;
+  color: var(--color-sumi-soft);
+}
+.status[data-status='live'] {
+  color: var(--color-green);
+}
+.unpublished {
+  margin-top: 4px;
+  font-size: 14px;
+  line-height: 1.4;
+  font-weight: 700;
+  color: var(--color-vermilion);
+}
+.empty {
+  padding: 28px 24px;
+  font-size: 16px;
+  color: var(--color-sumi-soft);
+}
+
+/* ---------- 入力と 見え方 ---------- */
+
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 400px;
+  align-items: start;
+  gap: 36px;
+  margin-top: 26px;
+}
+@media (max-width: 1100px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+.label {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0;
+  font-size: 15px;
+  line-height: 1.4;
+  font-weight: 700;
+}
+.count {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--color-sumi-soft);
+}
+.input {
+  width: 100%;
+  min-height: 46px;
+  margin-top: 6px;
+  padding: 9px 13px;
+  border: 2px solid var(--color-sumi);
+  border-radius: 10px;
+  background: var(--color-white);
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.5;
+}
+/* 入力の 中では、上の すきまは 並びの 間隔だけに する */
+.form .message {
+  margin-top: 0;
+}
+textarea.input {
+  resize: vertical;
+}
+.input:focus-visible {
+  outline: 3px solid var(--color-green);
+  outline-offset: 1px;
+}
+.input[aria-invalid='true'] {
+  border-color: var(--color-vermilion);
+}
+.hint {
+  margin-top: 5px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--color-sumi-soft);
+}
+.error {
+  margin-top: 5px;
+  font-size: 14px;
+  line-height: 1.5;
+  font-weight: 700;
+  color: var(--color-vermilion);
+}
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 6px;
+}
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 6px 14px;
+  border: 2px solid var(--color-line);
+  border-radius: 10px;
+  background: var(--color-white);
+  font-size: 15px;
+  font-weight: 700;
+}
+.choice[aria-checked='true'] {
+  border-color: var(--color-green);
+  background: var(--color-green-pale);
+  box-shadow: 0 0 0 1px var(--color-green);
+}
+.check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 15px;
+  line-height: 1.5;
+  font-weight: 700;
+  cursor: pointer;
+}
+.check input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 1px 0 0;
+  accent-color: var(--color-green);
+}
+
+/* 利用者の 画面と 同じ はば（スマホの 390px から 左右の 余白を 引いた 350px） */
+.preview {
+  padding: 16px 23px 24px;
+  border: 2px solid var(--color-line);
+  border-radius: 22px;
+  background: var(--color-white);
+}
+.previewTitle {
+  font-size: 15px;
+  line-height: 1.4;
+  font-weight: 700;
+  color: var(--color-sumi-soft);
+}
+.previewLabel {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--color-line);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--color-sumi-soft);
+}
+.previewBox {
+  margin-top: 12px;
+}
+.previewBox[inert] {
+  user-select: none;
+}
+
+/* 確かめる 画面 */
+.facts {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  margin: 0;
+  border: 2px solid var(--color-line);
+  border-radius: var(--radius-card);
+  font-size: 16px;
+  line-height: 1.5;
+}
+.facts dt,
+.facts dd {
+  margin: 0;
+  padding: 12px 16px;
+}
+.facts dt {
+  font-weight: 700;
+  color: var(--color-sumi-soft);
+}
+.facts dd {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.facts dt:not(:first-of-type),
+.facts dd:not(:first-of-type) {
+  border-top: 1px solid var(--color-line);
+}
+
+/* ---------- 確認の 窓 ---------- */
+
+.confirmTitle {
+  font-size: 21px;
+  line-height: 1.5;
+  font-weight: 700;
+  text-align: center;
+}
+.confirmText {
+  margin-top: 12px;
+  font-size: 16px;
+  line-height: 1.6;
+  text-align: center;
+  color: var(--color-sumi-soft);
+  overflow-wrap: anywhere;
+}
+.confirmButtons {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 20px;
+}
+.confirmButtons .button {
+  min-height: 52px;
+}
+
+/* ---------- 歩く力の 記録 ---------- */
+
+.walkColumns {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  align-items: start;
+  gap: 36px;
+  margin-top: 26px;
+}
+.people {
+  max-height: 640px;
+  margin: 12px 0 0;
+  padding: 0;
+  overflow-y: auto;
+  border: 2px solid var(--color-line);
+  border-radius: var(--radius-card);
+  list-style: none;
+}
+.people li + li {
+  border-top: 1px solid var(--color-line);
+}
+.person {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 50px;
+  padding: 13px 16px;
+  font-size: 16px;
+  font-weight: 700;
+  text-align: left;
+}
+.person span {
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--color-sumi-soft);
+}
+.person:hover {
+  background: var(--color-sand);
+}
+.person[aria-pressed='true'] {
+  background: var(--color-green-pale);
+  box-shadow: inset 6px 0 0 var(--color-green);
+}
+.person:focus-visible {
+  outline: 3px solid var(--color-green);
+  outline-offset: -3px;
+}
+.personName {
+  font-size: 26px;
+  line-height: 1.4;
+  font-weight: 700;
+}
+.care {
+  margin-top: 14px;
+  padding: 14px 18px;
+  border: 2px solid var(--color-vermilion);
+  border-radius: 12px;
+  font-size: 16px;
+  line-height: 1.6;
+  font-weight: 700;
+}
+.card {
+  margin-top: 20px;
+  padding: 20px 24px 24px;
+  border: 2px solid var(--color-line);
+  border-radius: var(--radius-card);
+}
+.cardTitle {
+  font-size: 18px;
+  line-height: 1.4;
+  font-weight: 700;
+}
+.card .form {
+  margin-top: 16px;
+}
+.secondsRow {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: end;
+  gap: 20px;
+}
+@media (max-width: 1250px) {
+  .secondsRow,
+  .walkColumns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.unit {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 700;
+}
+.short {
+  max-width: 220px;
+}
+.records {
+  width: 100%;
+  margin-top: 14px;
+  border-collapse: collapse;
+  font-size: 16px;
+}
+.records th,
+.records td {
+  padding: 11px 12px 11px 0;
+  text-align: left;
+  vertical-align: middle;
+  line-height: 1.4;
+}
+.records,
+.label {
+  word-break: auto-phrase;
+}
+.records tbody th {
+  white-space: nowrap;
+}
+.records thead th {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--color-sumi-soft);
+}
+.records tbody tr {
+  border-top: 1px solid var(--color-line);
+}
+.records tbody tr[data-editing] {
+  background: var(--color-green-pale);
+}
+.records td:last-child {
+  width: 190px;
+  padding-right: 0;
+}
+.note {
+  font-size: 14px;
+  color: var(--color-sumi-soft);
+  overflow-wrap: anywhere;
+}

@@ -31,6 +31,7 @@ import { AdminPcContentsScreen } from './screens/content/AdminPcContentsScreen';
 import { AdminPcWalkTestScreen } from './screens/content/AdminPcWalkTestScreen';
 import { CouponsScreen } from './screens/content/CouponsScreen';
 import { NoticesScreen } from './screens/content/NoticesScreen';
+import { UserFeed } from './screens/content/UserFeed';
 import { WalkTestScreen } from './screens/content/WalkTestScreen';
 import { DressScreen } from './screens/play/DressScreen';
 import { GachaScreen } from './screens/play/GachaScreen';
@@ -73,6 +74,12 @@ const EDGE_COLOR: Partial<Record<RouteId, string>> = {
 const LIGHT_STATUS = new Set<RouteId>(['level-up', 'admin-login', 'admin-list', 'admin-user']);
 const LIGHT_INDICATOR = new Set<RouteId>(['level-up']);
 
+const OPERATOR_AWAY = new Set<RouteId>(['admin-list', 'admin-user', 'admin-pc-list', 'admin-pc-user', 'admin-pc-walktest']);
+function ToContents() {
+  useEffect(() => window.location.replace('#admin-pc-contents'), []);
+  return null;
+}
+
 function CurrentScreen() {
   const { route, user, admin, useLoginLetter } = useAppState();
   const group = routeInfo(route).group;
@@ -81,6 +88,8 @@ function CurrentScreen() {
   if (group === 'app' && !user) return <StartScreen />;
   if (group === 'admin' && !admin) return <AdminLoginScreen />;
   if (group === 'admin-pc' && !admin) return <AdminPcLoginScreen />;
+  // 運営者（S-14）は 利用者の 記録を 見られない。一覧・測定結果の かわりに 登録の 画面へ
+  if (admin?.role === 'operator' && OPERATOR_AWAY.has(route)) return <ToContents />;
 
   switch (route) {
     case 'start':
@@ -196,7 +205,7 @@ function CurrentScreen() {
 
 /** 画面と、歩いている間だけ重ねる 歩きスマホ防止（H-02） */
 function ScreenStack({ locked }: { locked: boolean }) {
-  const { route, admin } = useAppState();
+  const { route, admin, user } = useAppState();
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -214,6 +223,7 @@ function ScreenStack({ locked }: { locked: boolean }) {
         <CurrentScreen key={`${route}|${admin?.id ?? ''}`} />
       </div>
       {locked && <WalkingLock />}
+      {user && <UserFeed key={user.id} />}
     </>
   );
 }

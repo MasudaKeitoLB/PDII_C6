@@ -100,7 +100,7 @@ export function parseAdminAccount(raw: unknown): AdminAccount | null {
     r.id === '' ||
     typeof r.name !== 'string' ||
     r.name === '' ||
-    (r.role !== 'staff' && r.role !== 'careManager') ||
+    (r.role !== 'staff' && r.role !== 'careManager' && r.role !== 'operator') ||
     typeof r.organization !== 'string' ||
     typeof r.facilityId !== 'string'
   ) {
@@ -251,6 +251,19 @@ interface AdminRpcReply {
   seconds?: unknown;
   dailyGoalSteps?: unknown;
   careManagers?: unknown;
+}
+
+/**
+ * ほかの 機能（おだい・広告・特典の 登録、歩く力の 記録）の 関数を、いま ログインしている 管理者として 呼ぶ。
+ * つながらない・返事が おかしいときは { status: 'offline' }。合言葉が 切れていたら ログアウトする
+ */
+export async function callAdminRpc(name: string, args: Record<string, unknown>): Promise<Record<string, unknown> & { status: string }> {
+  const session = readSession();
+  if (!session) return { status: 'invalid_token' };
+  const res = await callRpc<Record<string, unknown> | null>(name, { p_token: session.token, ...args });
+  if (!res.ok || typeof res.data?.status !== 'string') return { status: 'offline' };
+  if (res.data.status === 'invalid_token') writeSession(null);
+  return { ...res.data, status: res.data.status };
 }
 
 export type AdminLoginOutcome =

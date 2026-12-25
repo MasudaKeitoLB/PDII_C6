@@ -79,7 +79,7 @@ const GROUPS: { title: string; ids: RouteId[] }[] = [
     ],
   },
   { title: '管理者画面（スマホ）', ids: ['admin-login', 'admin-list', 'admin-user'] },
-  { title: '管理者画面（PC）', ids: ['admin-pc-login', 'admin-pc-list', 'admin-pc-user'] },
+  { title: '管理者画面（PC）', ids: ['admin-pc-login', 'admin-pc-list', 'admin-pc-user', 'admin-pc-walktest', 'admin-pc-contents'] },
   { title: '試作の確認（チーム用）', ids: ['check-steps'] },
 ];
 
@@ -114,9 +114,11 @@ export function DemoPanel() {
     if (serverConfig.status === 'on') return;
     if ((group === 'admin' || group === 'admin-pc') && !ADMIN_LOGIN_ROUTES.includes(id)) {
       let account = findAdmin(getStore().adminSessionId);
-      if (!account) {
+      // おだい・広告・特典の 登録は 運営者だけ、歩く力の 記録の 入力は 施設スタッフだけが 使える（S-13・S-14）
+      const only = id === 'admin-pc-contents' ? 'operator' : id === 'admin-pc-walktest' ? 'staff' : null;
+      if (!account || (only ? account.role !== only : account.role === 'operator')) {
         // スマホ版は ケアマネージャー、PC版は 施設スタッフ（Figma と同じ）
-        account = ADMIN_ACCOUNTS.find((a) => a.role === (group === 'admin' ? 'careManager' : 'staff'))!;
+        account = ADMIN_ACCOUNTS.find((a) => a.role === (only ?? (group === 'admin' ? 'careManager' : 'staff')))!;
         setAdminSession(account.id);
       }
       const selected = findUser(adminUserId);
@@ -261,7 +263,7 @@ export function DemoPanel() {
               </li>
             ))}
           </ul>
-          <p className={styles.note}>ケアマネージャーには 担当の6人、施設スタッフには 施設の12人が 出ます（共有に同意した人だけ）。</p>
+          <p className={styles.note}>ケアマネージャーには 担当の6人、施設スタッフには 施設の12人が 出ます（共有に同意した人だけ）。運営者は おだい・広告・特典を 登録し、利用者の 記録は 見られません。</p>
         </section>
       )}
 

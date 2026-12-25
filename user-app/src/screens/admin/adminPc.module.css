@@ -126,6 +126,17 @@
   font-weight: 700;
   text-decoration: none;
 }
+.menuItem + .menuItem {
+  margin-top: 8px;
+}
+/* 開いていない 画面の 行 */
+.menuItem[data-off] {
+  background: transparent;
+  box-shadow: none;
+}
+.menuItem[data-off]:hover {
+  background: var(--color-navy-2);
+}
 .menuItem:focus-visible {
   outline: 3px solid var(--color-gold);
   outline-offset: 2px;

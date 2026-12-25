@@ -89,6 +89,15 @@ for (const r of ['admin-login', 'admin-pc-login']) CASES.push([`guest-${r}`, `s.
 for (const r of ['admin-list', 'admin-user']) CASES.push([`cm-${r}`, SAMPLE + ADMIN('cm-sato-0412'), r]);
 for (const r of ['admin-pc-list', 'admin-pc-user']) CASES.push([`staff-${r}`, SAMPLE + ADMIN('temari-tamura01'), r]);
 
+// 広告・特典・お知らせ・歩く力の 記録・運営者の 登録（S-10〜S-14）
+for (const r of ['treasure-coupons', 'me-notices', 'records-walktest']) {
+  CASES.push([`sample-${r}`, SAMPLE, r], [`new-${r}`, NEW_USER, r]);
+  for (const size of ['large', 'xlarge']) CASES.push([`sample-${size}-${r}`, SAMPLE + SIZE(size), r]);
+}
+CASES.push(['staff-walktest', SAMPLE + ADMIN('temari-tamura01'), 'admin-pc-walktest']);
+CASES.push(['cm-walktest', SAMPLE + ADMIN('cm-sato-0412'), 'admin-pc-walktest']);
+CASES.push(['operator-contents', SAMPLE + ADMIN('hoho-unei01'), 'admin-pc-contents']);
+
 let broken = 0;
 for (const [name, prep, route, taps = []] of CASES) {
   if (ONLY && !ONLY.some((o) => name.includes(o))) continue;

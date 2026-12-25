@@ -25,14 +25,11 @@ function rewardText({ reward }: Quest): string {
   return [reward.points > 0 && `${reward.points}ポイント`, item].filter(Boolean).join(' と ');
 }
 
-function QuestCard({ quest, onClaim }: { quest: Quest; onClaim: (q: Quest) => void }) {
-  const user = useUser();
-  const { value, target, done } = questProgress(quest, user.days);
-  const got = quest.id in playOf(user).quests;
-  const unit = quest.goal.kind === 'days' ? '日' : '歩';
-  const now = `${formatSteps(value)}${unit}`;
+/** おだいの 中身。運営者が 公開する前に 確かめる 画面（AP-04）でも 同じ ものを 出す */
+export function QuestInfo({ quest, value, target }: { quest: Quest; value: number; target: number }) {
+  const now = `${formatSteps(value)}${quest.goal.kind === 'days' ? '日' : '歩'}`;
   return (
-    <li className={done && !got ? `${s.card} ${s.cardGold}` : s.card} data-quest={quest.id}>
+    <>
       <div>
         <h3 className={s.cardTitle}>{quest.title}</h3>
         <p className={s.text}>{questPeriod(quest)}</p>
@@ -47,6 +44,17 @@ function QuestCard({ quest, onClaim }: { quest: Quest; onClaim: (q: Quest) => vo
         <img src={pointIcon} alt="" />
         ごほうび {rewardText(quest)}
       </p>
+    </>
+  );
+}
+
+function QuestCard({ quest, onClaim }: { quest: Quest; onClaim: (q: Quest) => void }) {
+  const user = useUser();
+  const { value, target, done } = questProgress(quest, user.days);
+  const got = quest.id in playOf(user).quests;
+  return (
+    <li className={done && !got ? `${s.card} ${s.cardGold}` : s.card} data-quest={quest.id}>
+      <QuestInfo quest={quest} value={value} target={target} />
       {got ? (
         <p className={s.done}>
           <img src={checkIcon} alt="" />

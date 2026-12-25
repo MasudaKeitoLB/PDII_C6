@@ -144,7 +144,8 @@ export interface LoginCredentials {
   letter: string | null;
 }
 
-export type AdminRole = 'staff' | 'careManager';
+/** operator：運営者（おだい・広告・特典の 登録だけ。利用者の 記録は 見られない。S-14） */
+export type AdminRole = 'staff' | 'careManager' | 'operator';
 
 /** 管理者側のアカウント（運営者が発行する・M-15） */
 export interface AdminAccount {

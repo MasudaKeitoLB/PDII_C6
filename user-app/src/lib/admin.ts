@@ -28,11 +28,20 @@ export const ADMIN_ACCOUNTS: AdminAccount[] = [
     organization: 'てまりフィットネス 〇〇店',
     facilityId: SAMPLE_FACILITY_ID,
   },
+  {
+    id: 'hoho-unei01',
+    password: 'hoho-2026',
+    name: '中野 誠',
+    role: 'operator',
+    organization: '歩歩の 運営',
+    facilityId: '-',
+  },
 ];
 
 export const ROLE_LABEL: Record<AdminAccount['role'], string> = {
   staff: '施設スタッフ',
   careManager: 'ケアマネージャー',
+  operator: '運営者',
 };
 
 /** 担当ケアマネージャーの名前（AP-03 の見出しに出す）。サンプルには アカウントのないケアマネージャーもいる */
@@ -58,6 +67,8 @@ export function checkAdminLogin(id: string, password: string): AdminAccount | nu
 
 /** そのアカウントで 見られる利用者 */
 export function visibleUsers(account: AdminAccount, users: AppUser[]): AppUser[] {
+  // 運営者は だれの 記録も 見られない（S-14）
+  if (account.role === 'operator') return [];
   return users.filter((u) =>
     account.role === 'careManager'
       ? u.careManagerId === account.id && u.shares.careManager.agreed
