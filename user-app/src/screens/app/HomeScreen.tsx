@@ -107,6 +107,7 @@ export function HomeScreen() {
   const sceneHeight = homeSceneHeight(fit, user.textSize);
   // いちばん 大きい 数字。けたが 多い日も 台から はみ出さないよう、はばを CSS に 渡す
   const bigNumber = formatSteps(reached ? todaySteps : left);
+  const points = formatSteps(pointBalance(user));
   // いまいる エリアの 場面（背景・季節の ギミック・さわれる 目じるし）。絵を 上げるときは 地面も 30px 上げる
   const { stage, phase } = stagePlaceAt(user.game.pos);
   const groundY = GROUND_Y + shift;
@@ -137,7 +138,9 @@ export function HomeScreen() {
             <GameWindow className={s.pointWindow}>
               <img className={s.pointIcon} src={pointIcon} alt="" />
               <p className={s.pointLabel}>ポイント</p>
-              <p className={s.pointValue}>{formatSteps(pointBalance(user))}</p>
+              <p className={s.pointValue} style={{ '--num-em': numberEm(points) } as CSSProperties}>
+                {points}
+              </p>
             </GameWindow>
           </Place>
           <Place x={11} y={61}>

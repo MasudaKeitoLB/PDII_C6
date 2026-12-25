@@ -120,6 +120,7 @@
 }
 .reward {
   position: relative;
+  container-type: inline-size;
   min-height: 74px;
   padding: 11px 8px 10px 16px;
   border-radius: 12px;
@@ -147,6 +148,12 @@
   font-weight: 700;
   color: var(--color-gold);
   font-variant-numeric: tabular-nums;
+}
+/* けたが 多いときは、台の はばに おさまるまで 数字を 小さくする（ホームの 今日の歩数と 同じ） */
+@supports (width: 1cqw) {
+  .rewardValue {
+    font-size: min(28px, calc(100cqw / var(--num-em, 1)));
+  }
 }
 
 /* 落としもの・スタンプ：手に入ったときだけ、下に 静かに ならべる */

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import resultBg from '../../assets/scene/result-bg.svg';
 import pointIcon from '../../assets/icon/point-small.svg';
 import stepsIcon from '../../assets/icon/steps-on-dark.svg';
@@ -21,6 +21,7 @@ import { battlePlan, listDelay, pointsAt } from '../../lib/battle';
 import { ENEMY_NAMES, resultNotes } from '../../lib/game';
 import { formatSteps } from '../../lib/health';
 import { dressedHero } from '../../lib/heroLook';
+import { numberEm } from '../../lib/homeFit';
 import { itemCounts, playOf } from '../../lib/play';
 import { playSound, playSounds } from '../../lib/sound';
 import { finishAdventure } from '../../lib/store';
@@ -42,6 +43,8 @@ const BG_OFFSET_Y = -26;
 const FLOOR_Y = 227;
 
 const delay = (sec: number) => ({ animationDelay: `${sec.toFixed(2)}s` });
+/** 「+」は 数字と 同じ はばで 数える */
+const rewardSize = (value: number) => ({ '--num-em': numberEm(`+${formatSteps(value)}`) }) as CSSProperties;
 
 /**
  * H-03 冒険の成果（M-07・M-08）
@@ -200,13 +203,15 @@ export function AdventureResultScreen() {
             <div className={s.rewards}>
               <div className={s.reward}>
                 <p className={s.rewardLabel}>経験値</p>
-                <p className={s.rewardValue}>+{formatSteps(pending.exp)}</p>
+                <p className={s.rewardValue} style={rewardSize(pending.exp)}>
+                  +{formatSteps(pending.exp)}
+                </p>
               </div>
               <div className={`${s.reward} ${s.rewardPoint}`}>
                 <img className={s.rewardIcon} src={pointIcon} alt="" />
                 <p className={s.rewardLabel}>ポイント</p>
                 {/* 読み上げには はじめから おわりの 数を 伝える。目に 見える 数だけ 上げていく */}
-                <p className={s.rewardValue}>
+                <p className={s.rewardValue} style={rewardSize(pending.points)}>
                   <span className="visually-hidden">+{formatSteps(pending.points)}</span>
                   <span aria-hidden="true">+{formatSteps(points)}</span>
                 </p>
