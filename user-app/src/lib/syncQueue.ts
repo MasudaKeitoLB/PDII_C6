@@ -5,9 +5,10 @@
 // - 利用者ごとに 合言葉（token）を 1つ持つ。サーバーには そのハッシュだけが 残る
 // - サンプルの利用者・ID が UUID でない古い利用者は 追いかけない（ブラウザの中だけで 動く）
 
+import { now } from './dates.ts';
 import { newToken, newUuid } from './ids.ts';
 import { ackItems, isNewer, itemKey, upsertItem, type ChangeBody, type OutboxItem } from './outbox.ts';
-import { toRegisterPayload, toWireGame, toWireProfilePatch, type RegisterPayload } from './syncMerge.ts';
+import { isLater, toRegisterPayload, toWireGame, toWireProfilePatch, type RegisterPayload } from './syncMerge.ts';
 import { tabState } from './tabState.ts';
 import type { AppUser, ShareTarget } from './types.ts';
 
@@ -25,6 +26,10 @@ export interface Account {
   state: AccountState;
   /** ログアウトした人：残りを 送りおえたら、合言葉を 失効させて この端末から 消す（C-03） */
   leaving: boolean;
+  /** さいごに サーバーと 話した日時（サーバーの時計。くらべるときに くるわないよう、もらった 文字の まま） */
+  serverAt?: string;
+  /** サーバーが 受けとらなかった 変更が あった日時。サーバーの 記録に そろえたら null（M-05） */
+  lastSyncWarning?: string | null;
 }
 
 export interface SyncData {
@@ -32,7 +37,10 @@ export interface SyncData {
   deviceId: string;
   accounts: Record<string, Account>;
   outbox: OutboxItem[];
-  /** 利用者ごと・日ごとの「この端末で 歩いた分」（サーバーには 端末ごとの 合計を送り、サーバーが 端末をまたいで 足す） */
+  /**
+   * 利用者ごと・日ごとの「この端末で 歩いた分」（サーバーには 端末ごとの 合計を送り、サーバーが 端末をまたいで 足す）。
+   * 0 は、べつの日へ うつした しるし（moveDay）
+   */
   localDays: Record<string, Record<string, number>>;
 }
 
@@ -60,6 +68,8 @@ function sanitize(raw: unknown): SyncData {
         register: a.registered === true || !isObject(a.register) ? null : (a.register as unknown as RegisterPayload),
         state,
         leaving: a.leaving === true,
+        ...(typeof a.serverAt === 'string' && { serverAt: a.serverAt }),
+        ...(typeof a.lastSyncWarning === 'string' && { lastSyncWarning: a.lastSyncWarning }),
       };
     }
   }
@@ -132,7 +142,10 @@ function keepsChanges(userId: string): boolean {
   return a !== null && a.state !== 'rejected';
 }
 
-function queue(userId: string, body: ChangeBody) {
+function queue(userId: string, change: ChangeBody) {
+  // 端末の時計が おくれていても 負けないように、「変える前に サーバーと 話した日時」を つけて 送る（M-05）
+  const after = getAccount(userId)?.serverAt;
+  const body = 'changedAt' in change && after ? { ...change, after } : change;
   store.update((d, again) => {
     if (!d.accounts[userId]) return d;
     // もう一度 当てる ときは、ほかのタブが あとから 積んだ 変更を 古い値に もどさない
@@ -145,7 +158,7 @@ function queue(userId: string, body: ChangeBody) {
 // ---------- store.ts から 呼ぶ ----------
 
 /** 新しく登録した人を 追いかけはじめる（すぐ サーバーに 登録する） */
-export function trackRegister(user: AppUser, at: Date = new Date()): void {
+export function trackRegister(user: AppUser, at: Date = now()): void {
   if (user.sample || !isUuid(user.id) || getAccount(user.id)) return;
   const account: Account = { token: newToken(), registered: false, register: toRegisterPayload(user), state: 'active', leaving: false };
   store.update((d) => {
@@ -167,7 +180,7 @@ export function trackRegister(user: AppUser, at: Date = new Date()): void {
  * この端末で 歩いた分を 足す。その日の「この端末の合計」を 送る項目に し、その 合計を 返す（追いかけていない人は null）。
  * サーバーと つながっていない間（合言葉を 知らないと 言われた など）も 数えておき、つなぎなおしたときに 送る（adoptAccount）
  */
-export function trackSteps(userId: string, date: string, steps: number, at: Date = new Date()): number | null {
+export function trackSteps(userId: string, date: string, steps: number, at: Date = now()): number | null {
   if (!(steps > 0)) return null;
   const next = store.update((d) => {
     const account = d.accounts[userId];
@@ -187,12 +200,12 @@ export function isTracked(userId: string): boolean {
   return tracked(userId) !== null;
 }
 
-export function trackGame(user: AppUser, at: Date = new Date()): void {
+export function trackGame(user: AppUser, at: Date = now()): void {
   if (!tracked(user.id)) return;
   queue(user.id, { type: 'game', game: toWireGame(user.game), at: at.toISOString() });
 }
 
-export function trackProfile(user: AppUser, at: Date = new Date()): void {
+export function trackProfile(user: AppUser, at: Date = now()): void {
   if (!keepsChanges(user.id)) return;
   queue(user.id, { type: 'profile', profile: toWireProfilePatch(user), changedAt: at.toISOString() });
 }
@@ -228,10 +241,13 @@ export function trackShare(userId: string, target: ShareTarget, agreed: boolean,
   queue(userId, { type: 'share', target, agreed, changedAt });
 }
 
-/** サーバーから 取りこんだ人を 追いかけはじめる（この端末での ログインのあと）。mine は サーバーに すでにある この端末の分 */
-export function adoptAccount(userId: string, token: string, mine: Record<string, number>): void {
+/**
+ * サーバーから 取りこんだ人を 追いかけはじめる（この端末での ログインのあと）。mine は サーバーに すでにある この端末の分、
+ * serverAt は 取りこんだ 記録の いちばん 新しい日時
+ */
+export function adoptAccount(userId: string, token: string, mine: Record<string, number>, serverAt?: string): void {
   if (!isUuid(userId)) return;
-  const at = new Date().toISOString();
+  const at = now().toISOString();
   store.update((d) => {
     const merged: Record<string, number> = { ...(d.localDays[userId] ?? {}) };
     for (const [date, n] of Object.entries(mine)) merged[date] = Math.max(merged[date] ?? 0, Math.min(DAY_MAX, n));
@@ -242,7 +258,7 @@ export function adoptAccount(userId: string, token: string, mine: Record<string,
     }
     return {
       ...d,
-      accounts: { ...d.accounts, [userId]: { token, registered: true, register: null, state: 'active', leaving: false } },
+      accounts: { ...d.accounts, [userId]: { token, registered: true, register: null, state: 'active', leaving: false, ...(serverAt && { serverAt }) } },
       localDays: { ...d.localDays, [userId]: merged },
       outbox,
     };
@@ -251,10 +267,11 @@ export function adoptAccount(userId: string, token: string, mine: Record<string,
 
 /**
  * サーバーから 取りこんだ「この端末の分」（mine）と 台帳を くらべ、サーバーに 足りない日を 送りなおす。
- * 送った しるしが 残っていて 届いていなかった分も、ここで そろう。since より 前の日は サーバーが 返さないので くらべない
+ * 送った しるしが 残っていて 届いていなかった分も、ここで そろう。
+ * canSend：since より 前の日（サーバーが 返さないので くらべられない）や、受けとってもらえない日は false
  */
-export function reconcileDays(userId: string, token: string, mine: Record<string, number>, since: string): void {
-  const at = new Date().toISOString();
+export function reconcileDays(userId: string, token: string, mine: Record<string, number>, canSend: (date: string) => boolean): void {
+  const at = now().toISOString();
   let missing = false;
   store.update((d) => {
     if (d.accounts[userId]?.token !== token) return d;
@@ -267,13 +284,32 @@ export function reconcileDays(userId: string, token: string, mine: Record<string
       changed = true;
     }
     for (const [date, n] of Object.entries(days)) {
-      if (date < since || n <= (mine[date] ?? 0) || outbox.some((x) => x.key === `day:${userId}:${date}`)) continue;
+      if (n <= (mine[date] ?? 0) || !canSend(date) || outbox.some((x) => x.key === `day:${userId}:${date}`)) continue;
       outbox = upsertItem(outbox, userId, { type: 'day', date, steps: n, at });
       missing = true;
     }
     return changed || outbox !== d.outbox ? { ...d, localDays: { ...d.localDays, [userId]: days }, outbox } : d;
   });
   if (missing) notify(false);
+}
+
+/**
+ * サーバーが 日付を 受けとらなかった 歩数を、正しい日へ うつす（時計が 大きく ずれた 端末で 歩いた分。M-05）。
+ * 台帳の もとの日は、表示と 冒険も うつす しるしに 0 で 残す（store.ts の followOwnDays）
+ */
+export function moveDay(userId: string, from: string, to: string): void {
+  const at = now().toISOString();
+  store.update((d) => {
+    const days = d.localDays[userId];
+    if (from === to || !days?.[from]) return d;
+    const steps = Math.min(DAY_MAX, (days[to] ?? 0) + days[from]);
+    const outbox = d.outbox.filter((x) => x.key !== `day:${userId}:${from}`);
+    return {
+      ...d,
+      localDays: { ...d.localDays, [userId]: { ...days, [from]: 0, [to]: steps } },
+      outbox: upsertItem(outbox, userId, { type: 'day', date: to, steps, at }),
+    };
+  });
 }
 
 /**
@@ -304,6 +340,23 @@ export function markRegistered(userId: string): void {
 /** token：返事を もらった ときの 合言葉。待っている間に 入りなおして かわっていたら、新しい ほうには さわらない */
 export function setAccountState(userId: string, state: AccountState, token?: string): void {
   updateAccount(userId, (a) => (a.state === state || (token !== undefined && a.token !== token) ? a : { ...a, state }));
+}
+
+/** サーバーと 話した日時を 覚える（つぎに 変えたことを 送るときに つける） */
+export function noteServerTime(userId: string, at: string): void {
+  updateAccount(userId, (a) => (isLater(at, a.serverAt) ? { ...a, serverAt: at } : a));
+}
+
+/** サーバーが 受けとらなかった 変更が ある：サーバーの 記録に そろえるまで 覚えておく（M-05） */
+export function recordSyncSkipped(userId: string, count: number): void {
+  if (!(count > 0)) return;
+  const at = now().toISOString();
+  updateAccount(userId, (a) => (a.lastSyncWarning ? a : { ...a, lastSyncWarning: at }));
+}
+
+/** サーバーの 記録に そろえた */
+export function clearSyncWarning(userId: string): void {
+  updateAccount(userId, (a) => (a.lastSyncWarning ? { ...a, lastSyncWarning: null } : a));
 }
 
 /** ログアウトした しるしを つける／入りなおしたので 外す */

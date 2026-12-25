@@ -194,3 +194,162 @@ test('前の版の サーバー（変えた日時・合計を 返さない）で
   assert.equal(user(phone).nickname, 'かわった');
   assert.equal(user(tablet).nickname, 'みどり');
 });
+
+// ---------- 時計が 大きく ずれた 端末（監査 M-05） ----------
+
+const TODAY = '2026-12-25';
+
+for (const [label, skew] of [
+  ['3日 進んだ', 3 * DAY],
+  ['400日 進んだ', 400 * DAY],
+  ['2日と すこし 進んだ', 2 * DAY + 20 * MIN],
+] as const) {
+  test(`${label}時計の 端末で 登録して 歩いても、歩数は 今日の 分として 届き、見せるのも やめられる`, async () => {
+    const world = new World({ rpc: () => undefined });
+    const server = new ModelServer(() => world.now);
+    world.server = server;
+    const device = new Device(world);
+    device.skew = skew;
+    const tab = await device.open();
+    // 圏外の 間に 登録して 歩く
+    world.network = () => 'lost';
+    const { id } = tab.store.registerAppUser(PROFILE, true);
+    tab.store.recordSteps(id, 800);
+    await world.advance(MIN, [device]);
+    tab.store.recordSteps(id, 200);
+    tab.store.setShare(id, 'facility', false);
+    world.network = () => 'ok';
+    tab.window.emit('online');
+    await world.advance(2 * MIN, [device]);
+    const user = () => tab.store.findUser(id)!;
+    assert.deepEqual(server.days(id), { [TODAY]: 1000 });
+    assert.equal(server.people.get(id)!.shares.facility.agreed, false);
+    // 表示も 今日に うつる。冒険は 二重に 進まない
+    assert.deepEqual(shown(user()), { [TODAY]: 1000 });
+    assert.equal(user().game.totalSteps, 1000);
+    // そのあとの「いま」は サーバーに そろう
+    tab.store.recordSteps(id, 50);
+    tab.store.setShare(id, 'facility', true);
+    await world.advance(MIN, [device]);
+    assert.deepEqual(server.days(id), { [TODAY]: 1050 });
+    assert.equal(server.people.get(id)!.shares.facility.agreed, true);
+    assert.equal(user().shares.facility.agreed, true);
+    // 開きなおしても 同じ（二重に うつさない）
+    tab.close();
+    const again = await device.open();
+    await world.advance(2 * MIN, [device]);
+    assert.deepEqual(shown(again.store.findUser(id)!), { [TODAY]: 1050 });
+    assert.equal(again.store.findUser(id)!.game.totalSteps, 1050);
+    assert.equal(server.total(id), 1050);
+  });
+}
+
+/** 0歩の 日を のぞいた 表示 */
+const shown = (u: { days: Record<string, number> }) => Object.fromEntries(Object.entries(u.days).filter(([, n]) => n > 0));
+
+test('登録した日より 前に おくれた 時計の 端末で 歩いても、歩数と 見せるのを やめたことが 届く', async () => {
+  const { world, server, devices, phone, tablet, id, run, walk, user, total } = await phoneAndTablet();
+  walk(phone, 100);
+  await run(MIN);
+  tablet.close();
+  devices[1].skew = -40 * DAY;
+  const slow = await devices[1].open();
+  world.network = (f) => (f.tab === slow ? 'lost' : 'ok');
+  slow.store.recordSteps(id, 300);
+  slow.store.setShare(id, 'careManager', false);
+  slow.store.setGoal(id, 2500);
+  await run(MIN);
+  world.network = () => 'ok';
+  slow.window.emit('online');
+  await run(3 * MIN);
+  assert.equal(server.total(id), 400);
+  assert.equal(server.people.get(id)!.shares.careManager.agreed, false);
+  assert.deepEqual(server.days(id), { [TODAY]: 400 });
+  for (const tab of [phone, slow]) {
+    assert.equal(total(tab), 400);
+    assert.equal(user(tab).game.totalSteps, 400);
+    assert.equal(user(tab).shares.careManager.agreed, false);
+    assert.equal(user(tab).dailyGoalSteps, 2500);
+  }
+});
+
+test('進んだ 時計の 端末で 変えた 目標でも、あとから 管理者が 変えた 目標に かわる', async () => {
+  const world = new World({ rpc: () => undefined });
+  const server = new ModelServer(() => world.now);
+  world.server = server;
+  const device = new Device(world);
+  device.skew = 9 * DAY;
+  const tab = await device.open();
+  const { id } = tab.store.registerAppUser(PROFILE, true);
+  await world.advance(5000, [device]);
+  tab.store.setGoal(id, 7000);
+  tab.sync.sendOnHide();
+  await world.advance(5000, [device]);
+  const person = server.people.get(id)!;
+  assert.equal(person.profile.dailyGoalSteps, 7000);
+  person.profile.dailyGoalSteps = 3000;
+  person.goalChangedAt = world.now;
+  await world.advance(2 * MIN, [device]);
+  assert.equal(tab.store.findUser(id)!.dailyGoalSteps, 3000);
+  assert.equal(person.profile.dailyGoalSteps, 3000);
+});
+
+test('サーバーが 受けとらなかった 変更は、画面を サーバーの 記録に そろえる。送りつづけない', async () => {
+  const { world, server, phone, id, run, at, user } = await phoneAndTablet();
+  // 値が 不正（-999歩）
+  phone.store.setGoal(id, -999, at());
+  phone.store.recordSteps(id, 10, at());
+  await run(12_000);
+  assert.equal(server.total(id), 10);
+  assert.equal(user(phone).dailyGoalSteps, 4000);
+  assert.equal(phone.queue.getAccount(id)!.lastSyncWarning, null);
+  // 見せるのを やめたことが 通らなかったら、見えている ままだと わかるように もどす
+  const rpc = server.rpc.bind(server);
+  let refusing = true;
+  server.rpc = (name, args) => (name === 'hoho_push_changes' && refusing ? { status: 'ok', received_at: at().toISOString(), skipped: args.p_changes.length } : rpc(name, args));
+  phone.store.setShare(id, 'facility', false, at());
+  await run(12_000);
+  assert.equal(user(phone).shares.facility.agreed, true);
+  refusing = false;
+  const calls = world.calls.length;
+  await run(3 * MIN);
+  assert.ok(!world.calls.slice(calls).includes('hoho_push_changes'));
+  phone.store.setShare(id, 'facility', false, at());
+  await run(MIN);
+  assert.equal(server.people.get(id)!.shares.facility.agreed, false);
+  assert.equal(user(phone).shares.facility.agreed, false);
+});
+
+test('まる1日より 小さい ずれなら、端末に 出ている 日付の まま 数える', async () => {
+  const world = new World({ rpc: () => undefined });
+  const server = new ModelServer(() => world.now);
+  world.server = server;
+  const device = new Device(world);
+  device.skew = 20 * 60 * MIN;
+  const tab = await device.open();
+  const { id } = tab.store.registerAppUser(PROFILE, true);
+  tab.store.recordSteps(id, 100);
+  await world.advance(2 * MIN, [device]);
+  tab.store.recordSteps(id, 20);
+  await world.advance(MIN, [device]);
+  assert.deepEqual(server.days(id), { '2026-12-26': 120 });
+  assert.deepEqual(shown(tab.store.findUser(id)!), { '2026-12-26': 120 });
+  assert.equal(tab.store.findUser(id)!.game.totalSteps, 120);
+});
+
+test('つながる前に 1日 進んだ 日付で 数えた分は、サーバーが 受けとるので そのまま。つながったあとは 正しい日に なる', async () => {
+  const world = new World({ rpc: () => undefined });
+  const server = new ModelServer(() => world.now);
+  world.server = server;
+  const device = new Device(world);
+  device.skew = DAY + 20 * MIN;
+  const tab = await device.open();
+  const { id } = tab.store.registerAppUser(PROFILE, true);
+  tab.store.recordSteps(id, 100);
+  await world.advance(2 * MIN, [device]);
+  tab.store.recordSteps(id, 20);
+  await world.advance(MIN, [device]);
+  assert.deepEqual(server.days(id), { [TODAY]: 20, '2026-12-26': 100 });
+  assert.deepEqual(shown(tab.store.findUser(id)!), server.days(id));
+  assert.equal(tab.store.findUser(id)!.game.totalSteps, 120);
+});

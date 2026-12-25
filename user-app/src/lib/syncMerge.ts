@@ -202,9 +202,10 @@ export interface PulledUser {
     dailyGoalSteps: number;
     textSize: TextSize;
   };
-  /** プロフィール・目標を 最後に 変えた日時。前の版の サーバーは 返さない（null） */
+  /** プロフィールを 最後に 変えた日時。前の版の サーバーは 返さない（null） */
   profileChangedAt: string | null;
-  goalChangedAt: string | null;
+  /** 目標を 最後に 変えた日時。null：登録してから だれも 変えていない／undefined：前の版の サーバーで わからない */
+  goalChangedAt?: string | null;
   facilityId: string | null;
   careManagerId: string | null;
   /** 見せる相手の 名前。undefined：前の版の サーバーで わからない／null：決まっていない */
@@ -274,7 +275,7 @@ export function parsePulled(raw: unknown, stepsTotal?: unknown): PulledUser | nu
     registeredAt: str(raw.registeredAt) ?? new Date().toISOString(),
     profile: { name, birthday, letter: str(p.letter), nickname, gender, heightCm, weightKg, dailyGoalSteps, textSize },
     profileChangedAt: str(raw.profileChangedAt),
-    goalChangedAt: str(raw.goalChangedAt),
+    ...('goalChangedAt' in raw && { goalChangedAt: str(raw.goalChangedAt) }),
     facilityId: str(raw.facilityId),
     careManagerId: str(raw.careManagerId),
     ...('facilityName' in raw && { facilityName: str(raw.facilityName) }),
@@ -372,9 +373,11 @@ function mergeLocal(p: PulledUser, local: AppUser, remoteGame: GameState, side: 
       next.profileChangedAt = p.profileChangedAt;
     }
   }
-  if (p.goalChangedAt !== null && !mine('goal')) {
+  if (p.goalChangedAt !== undefined && !mine('goal')) {
     const server = { dailyGoalSteps: p.profile.dailyGoalSteps, goalChangedAt: p.goalChangedAt };
-    if (server.dailyGoalSteps === local.dailyGoalSteps || shouldAdoptServerGoal(local, server, false)) Object.assign(next, server);
+    const same = server.goalChangedAt !== null && server.dailyGoalSteps === local.dailyGoalSteps;
+    // 端末の 日時が null：サーバーから もらった 目標か、サーバーが 受けとらなかった 変更（store.ts の settleChange）
+    if (same || local.goalChangedAt === null || shouldAdoptServerGoal(local, server, false)) Object.assign(next, server);
   }
   if (Object.keys(p.dayGoals).length > 0) {
     // 今日の 目標は、いま 残したほうに そろえる
@@ -415,7 +418,7 @@ export function userFromPulled(p: PulledUser, local: AppUser | null, defaults: P
     days: mergeDays({}, p.days),
     ownDays: mineOf(p.days),
     lastSyncAt: p.lastReceivedAt,
-    goalChangedAt: p.goalChangedAt,
+    goalChangedAt: p.goalChangedAt ?? null,
     profileChangedAt: p.profileChangedAt,
     ...(Object.keys(p.dayGoals).length > 0 && { dayGoals: p.dayGoals }),
     game: catchUpGame(remoteGame, stepsOfAllDevices(p, {}, side.since)),

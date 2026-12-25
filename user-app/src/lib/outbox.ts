@@ -8,13 +8,22 @@
 import { compareGame, isLater, type WireGame, type WireProfilePatch } from './syncMerge.ts';
 import type { ShareTarget } from './types.ts';
 
+/** after：変える前に、さいごに サーバーと 話した日時。サーバーは これより 前の 変更とは みなさない（端末の時計が おくれていても 届く。M-05） */
+interface Changed {
+  changedAt: string;
+  after?: string;
+}
+
 export type ChangeBody =
   | { type: 'day'; date: string; steps: number; at: string }
   | { type: 'game'; game: WireGame; at: string }
-  | { type: 'profile'; profile: WireProfilePatch; changedAt: string }
+  | ({ type: 'profile'; profile: WireProfilePatch } & Changed)
   // 目標歩数だけは 別に送る（管理者も 変えるので、ほかの項目の 変更で 上書きしないように。サーバーは 目標の 変更日時で くらべる）
-  | { type: 'goal'; dailyGoalSteps: number; changedAt: string }
-  | { type: 'share'; target: ShareTarget; agreed: boolean; changedAt: string };
+  | ({ type: 'goal'; dailyGoalSteps: number } & Changed)
+  | ({ type: 'share'; target: ShareTarget; agreed: boolean } & Changed);
+
+/** 変えた日時で くらべる 変更（見せる相手・目標・プロフィール） */
+export type DatedChange = Extract<ChangeBody, Changed>;
 
 export interface OutboxItem {
   /** 項目の名前（同じ名前は 1件にまとめる） */

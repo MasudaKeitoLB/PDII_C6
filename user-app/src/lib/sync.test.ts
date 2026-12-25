@@ -305,6 +305,48 @@ const local = (id: string) => {
 
 // ---------- 送る ----------
 
+test('サーバーが 受けとらなかった 変更が あれば しるしを つけ、すぐ サーバーの 記録に そろえる（M-05）', async () => {
+  const { getAccount } = await import('./syncQueue.ts');
+  const user = await connected();
+  const warn = mock.method(console, 'warn', () => {});
+  const warning = () => getAccount(user.id)?.lastSyncWarning;
+  // 「見せるのを やめる」だけが 通らず、記録も まだ 取りに行けない
+  server.replies.hoho_push_changes = { status: 'ok', received_at: RECEIVED, skipped: 1, skippedIndexes: [0], skippedTypes: ['share'] };
+  server.failing.add('hoho_pull_user').add('hoho_pull_goal');
+  store.setShare(user.id, 'facility', false);
+  await sync.flush();
+  assert.equal(server.count('hoho_push_changes'), 1);
+  assert.equal(warn.mock.callCount(), 1);
+  assert.equal(typeof warning(), 'string');
+  // 取りに行けたら、画面は サーバーと 同じ「見せている」に もどる（見せていない と 思いこませない）
+  delete server.replies.hoho_push_changes;
+  server.failing.clear();
+  await sync.flush();
+  assert.equal(server.count('hoho_push_changes'), 1);
+  assert.equal(warning(), null);
+  assert.equal(local(user.id).shares.facility.agreed, true);
+  // もう一度 やめると 届く
+  store.setShare(user.id, 'facility', false);
+  await sync.flush();
+  assert.equal(onServer(user.id).shares.facility.agreed, false);
+  assert.equal(local(user.id).shares.facility.agreed, false);
+});
+
+test('通信に 失敗した ときは、送る変更を 消さない（M-05）', async () => {
+  const user = await connected();
+  server.down = true;
+  store.recordSteps(user.id, 300);
+  store.setShare(user.id, 'facility', false);
+  await sync.flush();
+  server.down = false;
+  server.failing.add('hoho_push_changes');
+  await sync.flush();
+  server.failing.clear();
+  await sync.flush();
+  assert.equal(onServer(user.id).mine[TODAY], 300);
+  assert.equal(onServer(user.id).shares.facility.agreed, false);
+});
+
 test('接続の値が ないときは 何も 送らない', async () => {
   disconnect();
   const user = register();

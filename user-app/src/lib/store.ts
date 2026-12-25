@@ -8,6 +8,7 @@ import { clearPending, isGameRecord, newGame, normalizeGame, startLap, walk } fr
 import { newUuid } from './ids.ts';
 import { sameLetter } from './loginMatch.ts';
 import { mergePlay, playOf, type PlayState } from './play.ts';
+import type { DatedChange } from './outbox.ts';
 import { fnv1a } from './random.ts';
 import { normalizeName } from './names.ts';
 import { buildSampleUsers, gameSeed, SAMPLE_CARE_MANAGER_ID, SAMPLE_FACILITY_ID, sampleHistory } from './sampleData.ts';
@@ -299,15 +300,25 @@ function walkSteps(u: AppUser, key: string, steps: number, lastSyncAt = u.lastSy
 
 /**
  * この端末で 歩いた分の 台帳（own：日付 → 合計）に、表示と 冒険を 追いつかせる。まだ 入れていない分だけ 足すので、
- * ほかのタブと 重なって 2回 当てても 二重に ならず、とちゅうで 止まっても つぎに そろう（H-03）
+ * ほかのタブと 重なって 2回 当てても 二重に ならず、とちゅうで 止まっても つぎに そろう（H-03）。
+ * 台帳が 0 の日は、べつの日へ うつした分（M-05）。もとの日から 引くので、冒険は 進まない
  */
 function followOwnDays(u: AppUser, own: Record<string, number>): AppUser {
-  let next = u;
+  const days = { ...u.days };
+  const ownDays = { ...u.ownDays };
+  let walked = 0;
+  let changed = false;
   for (const [key, total] of Object.entries(own)) {
-    const more = total - (next.ownDays?.[key] ?? 0);
-    if (more > 0) next = { ...walkSteps(next, key, more), ownDays: { ...next.ownDays, [key]: total } };
+    const had = ownDays[key] ?? 0;
+    const more = total === 0 ? -had : Math.max(0, total - had);
+    if (more === 0) continue;
+    changed = true;
+    ownDays[key] = total;
+    days[key] = Math.max(0, (days[key] ?? 0) + more);
+    walked += more;
   }
-  return next;
+  if (!changed) return u;
+  return { ...u, days, ownDays, game: walked > 0 ? walk(u.game, walked) : u.game };
 }
 
 /** 台帳に あるのに まだ 表示と 冒険に 入っていない分を 入れる（ほかのタブと 書きこみが 重なったあと など） */
@@ -365,6 +376,29 @@ export function setGoal(id: string, steps: number, at: Date = currentTime()): vo
   const changedAt = at.toISOString();
   const updated = updateUser(id, (u, again) => (again && isLater(u.goalChangedAt, changedAt) ? u : { ...u, dailyGoalSteps: steps, goalChangedAt: changedAt }));
   if (updated) whenConnected(() => trackGoal(id, steps, changedAt));
+}
+
+/**
+ * 送った 変更の 日時を なおす（M-05）。送っている間に また 変えていたら さわらない。
+ * - 受けとられた（receivedAt）：端末の時計が 進んでいて サーバーより 先の 日時なら、受けとった日時に する。あとからの 管理者の 変更が 負けないように
+ * - 受けとられなかった（null）：変えた日時を なくし、つぎの 取りこみで サーバーの 値に もどす。画面だけ「見せていない」に ならないように
+ */
+export function settleChange(id: string, change: DatedChange, receivedAt: string | null): void {
+  const fix = (at: string | null | undefined): string | null | undefined => {
+    if (at !== change.changedAt) return at;
+    if (receivedAt === null) return null;
+    return isLater(at, receivedAt) ? receivedAt : at;
+  };
+  updateUser(id, (u) => {
+    if (change.type === 'share') {
+      const share = u.shares[change.target];
+      const changedAt = fix(share.changedAt) ?? new Date(0).toISOString();
+      return changedAt === share.changedAt ? u : { ...u, shares: { ...u.shares, [change.target]: { ...share, changedAt } } };
+    }
+    const key = change.type === 'goal' ? 'goalChangedAt' : 'profileChangedAt';
+    const changedAt = fix(u[key]);
+    return changedAt === u[key] ? u : { ...u, [key]: changedAt };
+  });
 }
 
 /** サーバーで 変わった目標（管理者が 変えた など）を この端末に 取りこむ。サーバーには 送りかえさない */

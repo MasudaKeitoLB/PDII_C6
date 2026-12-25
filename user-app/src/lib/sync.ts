@@ -6,15 +6,16 @@
 // 失敗したら 2秒から 2倍ずつ（最大5分）待って やりなおす。送りきれていない分は ブラウザに 残っているので、閉じても なくならない。
 // 同時に 1つしか 走らせない。サーバーの関数は 何度 送っても 同じ結果になるように 作ってある。
 
-import { addDays, dayKey, now } from './dates.ts';
+import { addDays, clockCorrection, correctClock, dayKey, now } from './dates.ts';
 import { callRpc } from './server.ts';
 import { serverConfig } from './serverConfig.ts';
 import { newToken } from './ids.ts';
-import { nextBase, nextDelay, takeBatch } from './outbox.ts';
-import { adoptServerGoal, adoptServerUser, catchUpOwnSteps, findUser, getStore, markReceived, mergeServerUser, removeAppUser } from './store.ts';
+import { nextBase, nextDelay, takeBatch, type OutboxItem } from './outbox.ts';
+import { adoptServerGoal, adoptServerUser, catchUpOwnSteps, findUser, getStore, markReceived, mergeServerUser, removeAppUser, settleChange } from './store.ts';
 import {
   adoptAccount,
   ackSent,
+  clearSyncWarning,
   getAccount,
   getDeviceId,
   getSyncData,
@@ -23,8 +24,11 @@ import {
   hasPendingShare,
   isUuid,
   markRegistered,
+  moveDay,
+  noteServerTime,
   onQueued,
   reconcileDays,
+  recordSyncSkipped,
   removeAccount,
   setAccountState,
   setLeaving,
@@ -60,8 +64,11 @@ interface RpcStatus {
   received_at?: string;
   seconds?: number;
   skipped?: number;
+  /** 受けとらなかった 変更の 番号（送った 順、0 から）。前の版の サーバーは 返さない */
+  skippedIndexes?: unknown;
   user?: unknown;
   stepsTotal?: unknown;
+  now?: unknown;
 }
 
 let started = false;
@@ -114,7 +121,60 @@ function registerArgs(userId: string, token: string, payload: RegisterPayload) {
 }
 
 function received(userId: string, at: unknown): void {
-  if (typeof at === 'string') markReceived(userId, at);
+  if (typeof at !== 'string' || Number.isNaN(Date.parse(at))) return;
+  markReceived(userId, at);
+  noteServerTime(userId, at);
+}
+
+const DAY_MS = 86_400_000;
+
+/**
+ * 端末の時計が サーバーと 1日より 大きく ずれていたら、アプリの中の「いま」を サーバーに そろえる（M-05）。そのままだと、サーバーが
+ * 受けとれない 日付で 歩数を 数えつづける。1日より 小さい ずれは、端末に 出ている 日付の ほうに 合わせておく。
+ * 時計を なおした あとに 古い 直しが のこらないよう、保存は しない
+ */
+function learnClock(serverNow: unknown): void {
+  const at = typeof serverNow === 'string' ? Date.parse(serverNow) : NaN;
+  if (Number.isNaN(at)) return;
+  const gap = at - Date.now();
+  correctClock(Math.abs(gap) >= DAY_MS ? gap : 0);
+}
+
+/** サーバーが 受けとらなかった 日（利用者と 日付） */
+const refusedDays = new Set<string>();
+
+/** サーバーが 受けとらなかった 歩数を、ほんとうに 歩いた日へ うつす。その日も だめなら 今日へ */
+function moveRefusedDay(userId: string, date: string, at: string): void {
+  refusedDays.add(`${userId}:${date}`);
+  const today = dayKey(now());
+  // 歩いた 時刻が わかれば そこから、わからなければ（台帳から 送りなおした 日）その日の 昼から、時計の ずれを なおす
+  const walkedAt = dayKey(new Date(at)) === date ? at : `${date}T12:00:00`;
+  const walkedOn = dayKey(new Date(Date.parse(walkedAt) + clockCorrection()));
+  const to = [walkedOn, today].find((d) => d <= today && !refusedDays.has(`${userId}:${d}`));
+  if (!to) return;
+  moveDay(userId, date, to);
+  catchUpOwnSteps(userId);
+}
+
+/** 変更を 送れた あとの 後しまつ（送れた分を 消す・受けとられなかった分を なおす） */
+function pushed(userId: string, batch: OutboxItem[], reply: RpcStatus): void {
+  learnClock(reply.received_at);
+  received(userId, reply.received_at);
+  const skipped = typeof reply.skipped === 'number' ? reply.skipped : 0;
+  const refused = new Set(Array.isArray(reply.skippedIndexes) ? reply.skippedIndexes : skipped >= batch.length ? batch.keys() : []);
+  ackSent(batch);
+  batch.forEach(({ body }, i) => {
+    if (body.type === 'day') {
+      if (refused.has(i)) moveRefusedDay(userId, body.date, body.at);
+    } else if (body.type !== 'game') {
+      settleChange(userId, body, refused.has(i) ? null : (reply.received_at ?? body.changedAt));
+    }
+  });
+  if (skipped > 0) {
+    // 同じものを 何度 送っても 通らない。サーバーの 記録を 取りに行って、画面を そろえる
+    console.warn(`サーバーが ${skipped}件を 受けとりませんでした`);
+    recordSyncSkipped(userId, skipped);
+  }
 }
 
 /** 1人分を 送る。通信の失敗なら false（あとで やりなおす） */
@@ -146,10 +206,7 @@ async function flushAccount(userId: string): Promise<boolean> {
     const res = await callRpc<RpcStatus>('hoho_push_changes', { p_token: account.token, p_changes: batch.map((item) => item.body) });
     if (!res.ok) return false;
     if (res.data.status === 'ok') {
-      // サーバーが 受けとらなかった項目（日付が 範囲の外 など）は 何度 送っても 通らないので、知らせて 消す
-      if (typeof res.data.skipped === 'number' && res.data.skipped > 0) console.warn(`サーバーが ${res.data.skipped}件を 受けとりませんでした`);
-      ackSent(batch);
-      received(userId, res.data.received_at);
+      pushed(userId, batch, res.data);
       continue;
     }
     if (res.data.status === 'invalid_token') {
@@ -208,31 +265,38 @@ async function pullUser(userId: string): Promise<void> {
     return;
   }
   const pulled = res.ok && res.data.status === 'ok' ? parsePulled(res.data.user, res.data.stepsTotal) : null;
-  if (!pulled || pulled.userId !== userId) return pullGoal(userId);
+  if (!res.ok || !pulled || pulled.userId !== userId) return pullGoal(userId);
+  learnClock(res.data.now);
+  if (typeof res.data.now === 'string') noteServerTime(userId, res.data.now);
   const side = localSide(userId, asked);
-  reconcileDays(userId, account.token, mineOf(pulled.days), side.since);
+  reconcileDays(userId, account.token, mineOf(pulled.days), (date) => date >= side.since && !refusedDays.has(`${userId}:${date}`));
   const merged = mergeServerUser(pulled, side);
   if (merged) resendMissing(merged, pulled, side);
+  clearSyncWarning(userId);
+  // 目標を いつ 変えたかを 返さない 前の版の サーバー
+  if (pulled.goalChangedAt === undefined) await pullGoal(userId);
 }
 
 /** この端末で 変えたのに サーバーに 届いていなかった ものを 送りなおす（同じ変更は 1回だけ） */
 const resent = new Set<string>();
 function resendMissing(user: AppUser, pulled: PulledUser, side: LocalSide): void {
-  const once = (item: MergeItem, changedAt: string | null | undefined) => {
+  const once = (item: MergeItem | 'game', changedAt: string | null | undefined) => {
     const key = `${user.id}:${item}:${changedAt}`;
-    if (!changedAt || side.unsent.has(item) || resent.has(key)) return false;
+    if (!changedAt || (item !== 'game' && side.unsent.has(item)) || resent.has(key)) return false;
     resent.add(key);
     return true;
   };
   const game = pulled.game as Partial<WireGame> | null;
-  if (!game || compareGame(user.game, { totalSteps: Number(game.totalSteps), lap: Number(game.lap), pos: Number(game.pos) }) > 0) trackGame(user);
+  const { lap, totalSteps, pos } = user.game;
+  const ahead = !game || compareGame(user.game, { totalSteps: Number(game.totalSteps), lap: Number(game.lap), pos: Number(game.pos) }) > 0;
+  if (ahead && once('game', `${lap}-${totalSteps}-${pos}`)) trackGame(user);
   for (const target of ['facility', 'careManager'] as const) {
     const { agreed, changedAt } = user.shares[target];
     // 端末では「見せていない」のに サーバーでは 見える：やめたことが 届いていない
     if (!agreed && pulled.shares[target]?.agreed && once(target, changedAt)) trackShare(user.id, target, false, changedAt);
   }
   const { profile } = pulled;
-  if (user.dailyGoalSteps !== profile.dailyGoalSteps && isLater(user.goalChangedAt, pulled.goalChangedAt) && once('goal', user.goalChangedAt)) {
+  if (pulled.goalChangedAt !== undefined && user.dailyGoalSteps !== profile.dailyGoalSteps && isLater(user.goalChangedAt, pulled.goalChangedAt) && once('goal', user.goalChangedAt)) {
     trackGoal(user.id, user.dailyGoalSteps, user.goalChangedAt!);
   }
   if (pulled.profileChangedAt !== null && isLater(user.profileChangedAt, pulled.profileChangedAt) && once('profile', user.profileChangedAt)) {
@@ -255,7 +319,7 @@ export async function flush(): Promise<void> {
       if (!(await flushAccount(userId))) failed = true;
       else if (getAccount(userId)?.leaving) {
         if (!(await finishLogout(userId))) failed = true;
-      } else if (pull) await pullUser(userId).catch(() => undefined);
+      } else if (pull || getAccount(userId)?.lastSyncWarning) await pullUser(userId).catch(() => undefined);
     }
   } catch (e) {
     // 思わぬ失敗（保存できない など）でも 止めずに あとで やりなおす
@@ -305,7 +369,7 @@ export function sendOnHide(): void {
     const batch = takeBatch(data.outbox, userId, HIDE_BATCH);
     if (batch.length === 0) continue;
     void callRpc<RpcStatus>('hoho_push_changes', { p_token: account.token, p_changes: batch.map((item) => item.body) }, { keepalive: true }).then((res) => {
-      if (res.ok && res.data.status === 'ok') ackSent(batch);
+      if (res.ok && res.data.status === 'ok') pushed(userId, batch, res.data);
     });
   }
 }
@@ -374,6 +438,12 @@ async function finishLogout(userId: string): Promise<boolean> {
 
 // ---------- ログイン ----------
 
+/** 取りこんだ 記録の いちばん 新しい 日時（このあと 変えたことは、これより あと） */
+function latestTime(p: PulledUser): string | undefined {
+  const times = [p.lastReceivedAt, p.profileChangedAt, p.goalChangedAt, p.shares.facility?.changedAt, p.shares.careManager?.changedAt];
+  return times.reduce<string | undefined>((last, at) => (at && isLater(at, last) ? at : last), undefined);
+}
+
 export type ServerLoginOutcome = { status: 'ok' } | { status: 'mismatch' } | { status: 'wait'; seconds: number } | { status: 'offline' };
 
 /**
@@ -395,7 +465,7 @@ export async function loginOnServer(credentials: LoginCredentials): Promise<Serv
   const pulled = parsePulled(res.data.user);
   // 形のちがう返事は 使わない（こわれた記録を 端末に 入れない）
   if (!pulled) return { status: 'offline' };
-  adoptAccount(pulled.userId, token, mineOf(pulled.days));
+  adoptAccount(pulled.userId, token, mineOf(pulled.days), latestTime(pulled));
   const adopted = adoptServerUser(pulled, localSide(pulled.userId, null));
   // この端末の ゲームのほうが 進んでいれば 送る（サーバーは 進んでいるほうを 残すので、同じでも かまわない）
   trackGame(adopted);

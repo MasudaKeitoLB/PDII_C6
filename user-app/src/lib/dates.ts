@@ -2,8 +2,19 @@
 
 export const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'] as const;
 
+/** 端末の時計を なおす 分（ミリ秒）。大きく ずれていると わかった ときだけ 入る（lib/sync.ts の learnClock）。ふだんは 0 */
+let correction = 0;
+
+export function correctClock(ms: number): void {
+  correction = ms;
+}
+
+export function clockCorrection(): number {
+  return correction;
+}
+
 export function now(): Date {
-  return new Date();
+  return new Date(Date.now() + correction);
 }
 
 export function startOfDay(d: Date): Date {
