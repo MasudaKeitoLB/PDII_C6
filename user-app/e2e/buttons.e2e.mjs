@@ -1919,6 +1919,374 @@ await test('79 使い方・おだい・図鑑・称号：短い スマホでも 
   }
 });
 
+// ---- 広告・特典・お知らせ・歩く力の 記録・運営者の 登録（S-10〜S-14）----
+console.log('広告・特典・お知らせ・歩く力の記録・運営者');
+
+const AD_FRAME = 'お店からの お知らせ（広告）';
+const IPHONE_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1';
+const localDay = (offset = 0) => {
+  const d = new Date();
+  const t = new Date(d.getFullYear(), d.getMonth(), d.getDate() + offset);
+  return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+};
+/** 運営者で PC版に 入る（一覧ではなく 登録の 画面が 開く） */
+const enterOperator = async () => {
+  await page.locator('aside li', { hasText: '中野 誠' }).getByRole('button', { name: 'PC版で入る' }).click();
+  await waitHash('admin-pc-contents');
+};
+const field = (label) => page.getByLabel(label, { exact: true });
+/** 1件の 行（題で さがす） */
+const contentRow = (title) => page.locator('main li', { hasText: title });
+
+await test('90 特典：確認で やめると 交換しない。交換すると ポイントが 1回分 へり、お店で 見せる 番号が 出て、使うと「使いました」', async () => {
+  await reset();
+  await enterSample();
+  await go('treasure-coupons');
+  await btnLike(/^あたたかい お茶 1ぱい.*100ポイント/).click();
+  await btn('ポイントと 交換する').click();
+  const ask = dialog('特典の 交換の 確認');
+  await visible(ask.getByText(/残りは 1,180ポイント/), '交換した あとの 残り');
+  await btn('交換せずに もどる').click();
+  assert((await playState()).balance === 1280, 'やめたのに ポイントが へった');
+  await btn('ポイントと 交換する').click();
+  await ask.getByRole('button', { name: '交換する', exact: true }).evaluate((b) => {
+    b.click();
+    b.click();
+  });
+  await visible(page.getByText(/^\d{4}$/), '特典の 番号');
+  await visible(page.getByText('見本の 特典です。本物の お店では 使えません'), '見本の しるし');
+  assert((await playState()).balance === 1180, `ポイントが ${(await playState()).balance}`);
+  await btn('お店で 使う').click();
+  await btn('まだ 使わない').click();
+  await visible(page.getByText(/^\d{4}$/), 'まだ 使っていない 番号');
+  await btn('お店で 使う').click();
+  await dialog('特典を 使う 確認').getByRole('button', { name: 'いま 使う', exact: true }).click();
+  await visible(page.getByText('使いました', { exact: true }), '使いました');
+  assert((await btn('お店で 使う').count()) === 0, '使ったあとに もう一度 使える');
+  await btn('一覧').click();
+  await visible(page.getByRole('region', { name: '交換した 特典' }).getByRole('button', { name: /お茶.*使いました/ }), '一覧の「使いました」');
+  await btn('戻る').click();
+  await waitHash('treasure');
+});
+
+await test('91 特典：足りないとき・おわったときは 交換の ボタンが 無く、わけが 出る', async () => {
+  await go('treasure-coupons');
+  await btnLike(/^おひるの 定食/).click();
+  await visible(page.getByText(/いま 使えるのは 1,180ポイントです/), '足りない ときの 文');
+  assert((await btn('ポイントと 交換する').count()) === 0, '足りないのに 交換の ボタンが ある');
+  await btn('一覧').click();
+  await btnLike(/^やきたて パン 1こ.*おわりました/).click();
+  await visible(page.getByText('この特典は おわりました'), 'おわった 特典の 文');
+  assert((await btn('ポイントと 交換する').count()) === 0, 'おわったのに 交換の ボタンが ある');
+});
+
+await test('92 広告：ホームの 下の 1枠。押すと まず 中身を 見せ、外へは https の リンクだけ。歩いている 間と 成果の 画面では 出さない', async () => {
+  await reset();
+  await enterSample();
+  const slot = page.getByRole('region', { name: AD_FRAME });
+  await visible(slot, 'ホームの 広告枠');
+  assert((await slot.locator('a').count()) === 0, '広告枠を 押すと いきなり 外へ 行く');
+  await slot.getByRole('button').click();
+  const ad = dialog(AD_FRAME);
+  await visible(ad.getByText('これは 見本です。本物の お店では ありません'), '見本の しるし');
+  assert((await hash()) === 'home', '押したら 画面が かわった');
+  const link = await ad.getByRole('link').evaluate((a) => ({ href: a.href, target: a.target, rel: a.rel }));
+  assert(link.href.startsWith('https://') && link.target === '_blank' && /noopener/.test(link.rel) && /noreferrer/.test(link.rel), `リンクが あぶない：${JSON.stringify(link)}`);
+  await visible(ad.getByText('example.com'), '行き先の 名前');
+  await page.keyboard.press('Escape');
+  await ad.waitFor({ state: 'detached' });
+  assert(await slot.getByRole('button').evaluate((b) => b === document.activeElement), 'とじたあと もとの ボタンに もどらない');
+  await slot.getByRole('button').click();
+  await btn('ホームに もどる').click();
+  await ad.waitFor({ state: 'detached' });
+  // 広告を 開いたまま 歩きはじめたら しまう
+  await slot.getByRole('button').click();
+  await visible(ad, '広告');
+  await btnLike(/^歩きはじめる/).evaluate((b) => b.click());
+  await ad.waitFor({ state: 'detached' });
+  assert((await slot.count()) === 0, '歩いている 間も 広告枠が ある');
+  await btn('立ち止まる').click();
+  await waitHash('adventure-result');
+  assert((await page.getByText(AD_FRAME).count()) === 0, '成果の 画面に 広告が ある');
+});
+
+await test('93 お知らせの 設定：はじめは 切。「入」で わけを 見せてから ゆるしを 求め、ことわった・使えない・iPhone の 説明を 分ける', async () => {
+  const permission = (first, answer) =>
+    `window.Notification = class { static permission = '${first}'; static asked = 0; static async requestPermission() { this.asked += 1; return (this.permission = '${answer}'); } };`;
+  const cases = [
+    { init: permission('default', 'granted'), state: 'granted', text: 'アプリの中と スマホに 出ます', ask: true },
+    { init: permission('default', 'denied'), state: 'denied', text: /スマホの お知らせは 止めてあります/, ask: true },
+    { init: permission('denied', 'denied'), state: 'denied', text: /スマホの お知らせは 止めてあります/ },
+    { init: 'delete window.Notification;', state: 'unsupported', text: /スマホの お知らせは 使えません/ },
+    { init: 'delete window.Notification;', state: 'ios-home', text: '「ホーム画面に追加」を 押す', userAgent: IPHONE_UA },
+  ];
+  for (const c of cases) {
+    const phone = await openPhone({ init: c.init, userAgent: c.userAgent });
+    try {
+      await phone.evaluate(() => (location.hash = 'me-notices'));
+      const row = phone.getByRole('button', { name: /^目標に とどいた とき/ });
+      await visible(row, 'お知らせの 行');
+      assert((await phone.locator('main [aria-pressed="true"]').count()) === 0, 'はじめから 入に なっている');
+      assert((await phone.locator('[data-device-notice]').count()) === 0, '切の ときに 説明が 出ている');
+      await row.click();
+      if (c.ask) {
+        const why = phone.getByRole('dialog', { name: 'スマホの お知らせの 説明' });
+        await visible(why, 'わけの 窓');
+        assert((await phone.evaluate(() => Notification.asked)) === 0, 'わけを 見せる 前に ゆるしを 求めた');
+        await why.getByRole('button', { name: 'スマホにも 出す', exact: true }).click();
+      }
+      await visible(phone.locator(`[data-device-notice="${c.state}"]`).getByText(c.text), `${c.state} の 説明`);
+      assert((await row.getAttribute('aria-pressed')) === 'true', '入に なっていない');
+      await row.click();
+      assert((await row.getAttribute('aria-pressed')) === 'false', '切に もどせない');
+    } finally {
+      await phone.close();
+    }
+  }
+});
+
+await test('94 お知らせ：入に した 人だけ、目標に とどいたら ホームの 上に 出る。歩数は 動かない。「わかりました」で 消え、夜は 出さない', async () => {
+  const phone = await openPhone();
+  try {
+    const notice = phone.getByRole('status').filter({ hasText: '今日の 目標 5,000歩に とどきました' });
+    const noon = new Date();
+    noon.setHours(12, 0, 0, 0);
+    const setup = (on) =>
+      phone.evaluate(async (goal) => {
+        const s = await import('/src/lib/store.ts');
+        const n = await import('/src/lib/notices.ts');
+        location.hash = 'me';
+        s.resetAll();
+        s.loginAs('s-yamada');
+        n.setNoticePref('s-yamada', 'goal', goal);
+        s.recordSteps('s-yamada', 2000);
+        s.finishAdventure('s-yamada');
+        location.hash = 'home';
+      }, on);
+    const steps = async () => Math.round((await phone.getByLabel('今日の歩数').boundingBox()).y);
+    await phone.clock.setFixedTime(noon);
+    await setup(false);
+    await visible(phone.getByLabel('今日の歩数'), 'ホーム');
+    await phone.waitForTimeout(200);
+    assert((await notice.count()) === 0, '切なのに お知らせが 出た');
+    const before = await steps();
+    await setup(true);
+    await visible(notice, '目標の お知らせ');
+    assert((await steps()) === before, 'お知らせで 歩数の 場所が 動いた');
+    await phone.getByRole('button', { name: 'わかりました', exact: true }).click();
+    await notice.waitFor({ state: 'detached' });
+    await phone.evaluate(() => (location.hash = 'me-notices'));
+    await visible(phone.getByRole('region', { name: 'これまでの お知らせ' }).getByText(/とどきました/), 'これまでの お知らせ');
+    noon.setHours(20);
+    await phone.clock.setFixedTime(noon);
+    await setup(true);
+    await visible(phone.getByLabel('今日の歩数'), 'ホーム');
+    await phone.waitForTimeout(200);
+    assert((await notice.count()) === 0, '夜に お知らせが 出た');
+  } finally {
+    await phone.close();
+  }
+});
+
+await test('95 歩く力の 記録：3つの はかり方の 秒数と 前との ちがい。押すと 移り変わり。良い・悪いは 言わない', async () => {
+  await reset();
+  await enterSample();
+  await go('records-walktest');
+  await visible(btnLike(/^5メートルを 歩く 6\.2秒.*前より 0\.6秒 短い/), '5メートルの 記録');
+  await visible(btnLike(/^片足で 立つ 9\.5秒.*前より 1\.5秒 長い/), '片足の 記録');
+  await btnLike(/^5メートルを 歩く/).click();
+  assert((await page.locator('main ol li').count()) === 3, '3回分の 記録が 出ていない');
+  assert(!/良い|悪い|よく なり|わるく|病|危険|平均/.test(await page.locator('main').innerText()), '良い・悪いの 判定が 書いてある');
+  await btn('戻る').click();
+  await visible(btnLike(/^立って 回って 座る/), '一覧');
+  await btn('戻る').click();
+  await waitHash('records');
+});
+
+await test('96 運営者：広告は 下書き → 見え方 → 公開 の 順。あぶない リンクは 登録できず、公開するまで 利用者に 出ない。止めると すぐ 消える', async () => {
+  await reset();
+  await enterOperator();
+  assert((await page.getByRole('link', { name: '利用者の一覧' }).count()) === 0, '運営者に 利用者の 一覧が 出ている');
+  for (const r of ['admin-pc-list', 'admin-pc-user', 'admin-pc-walktest', 'admin-list']) {
+    await page.evaluate((h) => (location.hash = h), r);
+    await waitHash('admin-pc-contents');
+  }
+  await btn('＋ 広告を 作る').click();
+  await btn('下書きに のこして 確かめる').click();
+  await visible(page.getByText('まだ 直す所が あります。赤い 文の 所を 見てください'), '直す所の 文');
+  assert(await field('題').evaluate((e) => e === document.activeElement), 'まちがいの 所に 動かない');
+  await field('題').fill('春の 花たば');
+  await field('説明').fill('玄関に いかがですか');
+  await field('お店の 名前').fill('見本の 花屋');
+  await page.getByRole('radio', { name: '花', exact: true }).click();
+  await field('お店の ページ（無くても よい）').fill('javascript:alert(1)');
+  await btn('下書きに のこす').click();
+  await visible(page.getByText('https:// から はじまる アドレスを 入れてください'), 'リンクの まちがいの 文');
+  await field('お店の ページ（無くても よい）').fill('https://example.com/haru');
+  await btn('下書きに のこして 確かめる').click();
+  const preview = page.getByRole('region', { name: '利用者の 画面での 見え方' });
+  await visible(preview.getByRole('heading', { name: '春の 花たば' }), '見え方');
+  const ads = () => page.evaluate(async () => (await import('/src/lib/contentStore.ts')).getUserContents('s-yamada').contents.filter((c) => c.kind === 'ad').map((c) => c.body.title));
+  assert(!(await ads()).includes('春の 花たば'), '公開前の 広告が 利用者に 出ている');
+  await btn('公開する').click();
+  await btn('公開せずに もどる').click();
+  assert(!(await ads()).includes('春の 花たば'), 'やめたのに 公開された');
+  await btn('公開する').click();
+  await dialog('公開の 確認').getByRole('button', { name: '公開する', exact: true }).click();
+  await visible(page.getByText(/「春の 花たば」を 公開しました/), '公開した 文');
+  assert((await ads()).includes('春の 花たば'), '公開したのに 出ていない');
+  // 直しても、公開しなおすまで 前の 中身の まま
+  await btn('春の 花たばを 直す').click();
+  await field('題').fill('夏の 花たば');
+  await btn('一覧に もどる').click();
+  await btn('入力を つづける').click();
+  await btn('下書きに のこす').click();
+  await visible(contentRow('春の 花たば').getByText('直した 中身は まだ 公開していません'), '未公開の しるし');
+  assert((await ads()).includes('春の 花たば') && !(await ads()).includes('夏の 花たば'), '公開前の 直しが 出ている');
+  // ぜんぶ 止めると、ホームの 枠ごと 消える
+  for (const title of ['春の 花たば', '玄関に 季節の 花を']) {
+    await btn(`${title}を 止める`).click();
+    await dialog('公開を 止める 確認').getByRole('button', { name: '公開を 止める', exact: true }).click();
+    await visible(contentRow(title).getByText('止めています'), `${title} が 止まる`);
+  }
+  await enterSample();
+  await visible(page.getByLabel('今日の歩数'), 'ホーム');
+  assert((await page.getByText(AD_FRAME).count()) === 0, '広告が 無いのに 枠が ある');
+});
+
+await test('97 運営者の おだい：公開すると 季節の おだいに 出て、達成した 人が ごほうびを 受け取れる。特典も 同じ 流れで 出る', async () => {
+  await reset();
+  await enterOperator();
+  await btn('＋ おだいを 作る').click();
+  await field('題').fill('商店街の 日');
+  await field('説明').fill('買いものの ついでに どうぞ');
+  await page.getByRole('radio', { name: /^歩いた 日の 数/ }).click();
+  await field('日数').fill('１');
+  await field('ごほうびの ポイント').fill('999');
+  await field('はじまりの 日').fill(localDay());
+  await field('おわりの 日').fill(localDay(3));
+  await btn('下書きに のこして 確かめる').click();
+  await visible(page.getByText('0から 300までの 数を 入れてください'), 'ポイントの 上限の 文');
+  await field('ごほうびの ポイント').fill('40');
+  await btn('下書きに のこして 確かめる').click();
+  await visible(page.getByRole('region', { name: '利用者の 画面での 見え方' }).getByText('歩いた日が 1日で 達成'), 'おだいの 見え方');
+  await btn('公開する').click();
+  await dialog('公開の 確認').getByRole('button', { name: '公開する', exact: true }).click();
+  await visible(page.getByText(/「商店街の 日」を 公開しました/), '公開した 文');
+
+  await btn('＋ 特典を 作る').click();
+  await field('題').fill('ぬりえ 1まい');
+  await field('説明').fill('受付で おわたしします');
+  await field('お店の 名前').fill('見本の 本屋');
+  await field('交換に いる ポイント').fill('50');
+  await field('数の 限り（人）').fill('3');
+  await btn('下書きに のこして 確かめる').click();
+  await btn('公開する').click();
+  await dialog('公開の 確認').getByRole('button', { name: '公開する', exact: true }).click();
+  await visible(page.getByText(/「ぬりえ 1まい」を 公開しました/), '公開した 文');
+
+  await enterSample();
+  // 開いて すぐの 画面（ホームを 通らない）でも、運営者の おだいが 出る
+  await go('together-quests');
+  await visible(page.getByRole('listitem').filter({ hasText: '商店街の 日' }), '季節の おだいの 中の 運営者の おだい');
+  const before = (await playState()).balance;
+  await btn('商店街の 日の ごほうびを 受け取る').click();
+  await visible(dialog('受け取った ごほうび').getByText('＋40 ポイント'), '受け取った 窓');
+  assert((await playState()).balance === before + 40, 'ポイントが ふえていない');
+  await btn('とじる').click();
+  await go('treasure-coupons');
+  await visible(btnLike(/^ぬりえ 1まい.*50ポイント/), '公開した 特典');
+});
+
+await test('98 歩く力の 入力：施設の スタッフだけ。まちがいは 直す・取り消す。共有を やめた人は すぐ 見えなくなる', async () => {
+  await reset();
+  await enterAdmin('佐藤 恵子', true);
+  assert((await page.getByRole('link', { name: '歩く力の 記録' }).count()) === 0, 'ケアマネージャーに 入口が 出ている');
+  await go('admin-pc-walktest');
+  await visible(page.getByText('この画面は 施設の スタッフだけが 使えます'), '使えない 案内');
+  await enterAdmin('田村 美咲', true);
+  await page.getByRole('link', { name: '歩く力の 記録' }).click();
+  await waitHash('admin-pc-walktest');
+  await btnLike(/^山田 花子/).click();
+  await visible(page.getByText(/かならず スタッフが そばに 付き添って はかってください/), '付き添いの 注意');
+  await btn('山田 花子さんの 記録を のこす').click();
+  await visible(page.getByText('1つは 秒数を 入れてください'), '空の ときの 文');
+  await field('5メートルを 歩いた 秒数').fill('5.95');
+  await btn('山田 花子さんの 記録を のこす').click();
+  await visible(page.getByText(/0\.1から 300までの 数/), '小数 2けたの まちがい');
+  await field('5メートルを 歩いた 秒数').fill('５．９');
+  await btn('山田 花子さんの 記録を のこす').click();
+  await visible(page.getByText(/記録を のこしました/), 'のこした 文');
+  const rows = page.locator('main tbody tr');
+  assert((await rows.count()) === 4, '1件 ふえていない');
+  await rows.first().getByRole('button', { name: /直す$/ }).click();
+  await field('5メートルを 歩いた 秒数').fill('6.1');
+  await btn('山田 花子さんの 記録を 直す').click();
+  await visible(rows.first().getByText('6.1秒'), '直した 秒数');
+  assert((await rows.count()) === 4, '直したら 件数が かわった');
+  await rows.first().getByRole('button', { name: /取り消す$/ }).click();
+  await btn('取り消さずに もどる').click();
+  assert((await rows.count()) === 4, 'やめたのに 消えた');
+  await rows.first().getByRole('button', { name: /取り消す$/ }).click();
+  await dialog('記録を 取り消す 確認').getByRole('button', { name: '取り消す', exact: true }).click();
+  await visible(page.getByText(/記録を 取り消しました/), '取り消した 文');
+  assert((await rows.count()) === 3, '取り消せていない');
+  // 画面を 開いている 間に 本人が 共有を やめた
+  await page.evaluate(async () => (await import('/src/lib/store.ts')).setShare('s-yamada', 'facility', false));
+  await btn('最新にする').click();
+  await visible(page.getByText(/左から 利用者を えらんでください/), 'えらんでいない 案内');
+  assert((await btnLike(/^山田 花子/).count()) === 0, '共有を やめた人が 出ている');
+});
+
+await test('99 特典・お知らせ・歩く力の 記録・ホームの 広告：短い スマホでも 横に はみ出さず、ボタンは 56px 以上（文字の大きさ 3つ）', async () => {
+  const phone = await openPhone();
+  try {
+    const adButton = phone.getByRole('region', { name: AD_FRAME }).getByRole('button');
+    const scenes = [
+      ['home', async () => adButton.click()],
+      ['treasure-coupons', null],
+      ['treasure-coupons', async () => phone.getByRole('button', { name: /^あたたかい お茶/ }).click()],
+      ['me-notices', async () => phone.getByRole('button', { name: /^おだいの はじまり/ }).click()],
+      ['records-walktest', null],
+      ['records-walktest', async () => phone.getByRole('button', { name: /^片足で 立つ/ }).click()],
+    ];
+    for (const [width, height] of SHORT_PHONES) {
+      await phone.setViewportSize({ width, height });
+      for (const size of ['normal', 'large', 'xlarge']) {
+        for (const [i, [route, act]] of scenes.entries()) {
+          await phone.evaluate(
+            async ([sz, r]) => {
+              const s = await import('/src/lib/store.ts');
+              s.resetAll();
+              s.loginAs('s-yamada');
+              s.setTextSize('s-yamada', sz);
+              location.hash = 'me';
+              await new Promise((done) => setTimeout(done, 60));
+              location.hash = r;
+            },
+            [size, route],
+          );
+          await phone.waitForTimeout(100);
+          if (act) await act();
+          await phone.waitForTimeout(60);
+          const m = await phone.evaluate(() => {
+            const wide = [...document.querySelectorAll('main section *, [role=dialog] *')]
+              .filter((e) => !e.closest('[aria-hidden="true"], svg') && e.getBoundingClientRect().right > innerWidth + 0.5)
+              .map((e) => e.className);
+            const low = [...document.querySelectorAll('main button, [role=dialog] a')].filter((b) => b.getBoundingClientRect().height < 55.5).map((b) => b.innerText);
+            return { wide, low };
+          });
+          const at = `${route}(${i}) ${width}×${height} ${size}`;
+          assert(m.wide.length === 0 || route === 'home', `${at}：はみ出し ${m.wide.slice(0, 2)}`);
+          assert(m.low.length === 0, `${at}：低い ボタン ${m.low}`);
+        }
+      }
+    }
+  } finally {
+    await phone.close();
+  }
+});
+
 // ---- まとめ ----
 await test('27 画面のエラー・警告が出ていない', async () => {
   const filtered = problems.filter((p) => !/favicon\.ico|fonts\.(googleapis|gstatic)/i.test(p));

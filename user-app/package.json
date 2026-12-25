@@ -17,6 +17,7 @@
     "e2e": "node e2e/buttons.e2e.mjs",
     "e2e:sync": "node e2e/sync.e2e.mjs",
     "e2e:admin": "node e2e/admin-sync.e2e.mjs",
+    "e2e:content": "node e2e/content.e2e.mjs",
     "e2e:offline": "node e2e/offline.e2e.mjs"
   },
   "dependencies": {
