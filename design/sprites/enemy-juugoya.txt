@@ -1,0 +1,25 @@
+name: じゅうごや
+palette:
+k #1E1B18 りんかく・目
+w #FFFFFF 体
+s #CFD6E4 体の かげ
+r #D9482B 目
+y #FFC53D きね
+Y #B87A1B きねの え・かげ
+grid:
+.kk.kk..kkkkkkkk
+kwwkwwk.kyyyyyYk
+kwskwsk.kyyyyyYk
+kwskwsk.kyyyyYYk
+kwwkwwk.kkkYYkkk
+.kwwwwwk..kYYk..
+kwwwwwwwk.kYYk..
+kwrrwwwskkkYYkk.
+kwrrwwwskwkYYksk
+.kwwwwwkwwkYYkwk
+..kkkkwwwwwkkwsk
+...kwwwwwwwwwssk
+...kwwwkwwwwwssk
+..kwwwkwwwwwsssk
+.kwwwwkwwwwwsssk
+.kkkkkkkkkkkkkk.

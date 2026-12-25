@@ -1,0 +1,24 @@
+name: こめだわら
+palette:
+k #1E1B18 りんかく・目
+y #EBC25E わら
+Y #B88A34 わらの かげ
+l #FFE9A8 ひかり
+r #7A4218 なわ
+grid:
+................
+..r...r...r.....
+.krkkkrkkkrkkk..
+.krlllrlllrkkkk.
+klryyyryyyrkllkk
+kyryyyryyyrklYlk
+kyrYYyrYYyrklYYk
+kyrykyrykyrklYlk
+kyrykyrykyrkYYlk
+kyryyyryyyrklYlk
+kyryYYryYYrklYYk
+kYryyyryyyrklYlk
+kYrYYYrYYYrkllkk
+.krYYYrYYYrkkkk.
+.krkkkrkkkrkkk..
+..r...r...r.....

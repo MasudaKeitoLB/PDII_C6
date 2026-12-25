@@ -1,0 +1,25 @@
+name: ゆげやかん
+palette:
+k #1E1B18 りんかく・目
+y #FFC53D どう
+Y #D9922B どうの かげ
+l #FFE9A8 ひかり
+c #B87736 取っ手
+s #9AA3B5 ゆげ
+grid:
+...cccccc....s..
+..cc....cc..ss..
+..c..kk..c...ss.
+..c.kyyk.c....s.
+..ckkkkkkc...ss.
+..kllyyyyk...s..
+.klyyyyyyYk..kkk
+klyyyyyyyyYkkyYk
+klykkyykkyYkyyk.
+klykkyykkyYkyYk.
+kyyyyyyyyyYyYk..
+kyyyyyyyyyYYk...
+kyyyyyyyyYYk....
+kYyyyyyyYYYk....
+.kYYYYYYYYk.....
+..kkkkkkkk......

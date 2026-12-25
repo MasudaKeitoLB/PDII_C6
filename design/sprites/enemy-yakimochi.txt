@@ -1,0 +1,25 @@
+name: やきもち
+palette:
+k #1E1B18 りんかく・目
+w #FFFFFF もち
+v #E6DCC8 もちの かげ
+h #D9A05A こげめ
+H #B87736 こい こげめ
+m #7D8494 あみ
+grid:
+.....kkkkkk.....
+...kkwwwwwwkk...
+..kwwwhhhhwwvk..
+..kwwhhHHhhwvk..
+..kwwwhhhhwwvk..
+..kwwkkwwkkwvk..
+..kwwkkwwkkwvk..
+...kwwwwwwwvk...
+.kkkkwwwwwvkkkk.
+kwwwwvvvvvvwwwvk
+kwwwwwwwwwwwwvvk
+khhwwwhhwwwhhvvk
+kkkkkkkkkkkkkkkk
+.m..m..mm..m..m.
+mmmmmmmmmmmmmmmm
+.m............m.

@@ -1,0 +1,24 @@
+name: すすきっぽ
+palette:
+k #1E1B18 りんかく・目
+w #FFFBEA ほの ひかり
+y #F2DC9C ほ
+Y #C0902F ほの かげ
+g #5E7A2A くき・葉
+grid:
+.....kkkkk......
+...ggwyywykk....
+..gkkkwyywyyk...
+.gg...kywyywyk.k
+.g.....kwyywyYk.
+.g.....kykyykyYk
+.g....kkykyykyYk
+.g.....kywyywyYk
+.gg...kkyywyyYk.
+..g.....kywyyYkk
+..g....kkyywYYk.
+..gg....kywyYkk.
+g..g....kkyyYk..
+gg.g.gg..kyYkk..
+.gggg....kkYk...
+..gg.......k....

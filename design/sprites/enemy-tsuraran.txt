@@ -1,0 +1,25 @@
+name: つららん
+palette:
+k #1E1B18 りんかく・目
+w #FFFFFF 雪・ひかり
+v #C3D0E8 雪の かげ
+T #8A5A3A のき
+c #8FD0F2 氷
+C #4FA3E3 氷の かげ
+grid:
+....kkkkkkkkk...
+.kkkwwwwwwwwwkk.
+kwwwwwwwwwwwwwvk
+kwvvwwwwvvwwwvvk
+kkkkkkkkkkkkkkkk
+kTTTTTTTTTTTTTTk
+kkkkkkkkkkkkkkkk
+kwCkwcccccCCkwCk
+kcCkwkkcckkCkcCk
+kcCkckkcckkCkkk.
+kcCkcccccCCCk...
+.kk.kwcccCCk....
+....kwcccCCk....
+.....kccCCk.....
+......kcCk......
+.......kk.......
