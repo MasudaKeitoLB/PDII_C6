@@ -1918,6 +1918,67 @@ await test('67 40文字の お名前が、登録・変更・ログインの ど�
   await visible(page.getByText(long), '長い お名前の 行');
 });
 
+await test('68 とても大きい 文字 × 小さな スマホ（360×640）でも、字が 画面や 行から はみ出さず、行の 中に おさまる（M-06）', async () => {
+  const phone = await openHomePhone(undefined, { viewport: { width: 360, height: 640 } });
+  try {
+    await phone.evaluate(async () => {
+      const s = await import('/src/lib/store.ts');
+      s.updateProfile('s-yamada', { name: 'アレクサンドラ・マリア・フェルナンデス 山田花子', nickname: 'おじいちゃんのはなこ' });
+      s.setTextSize('s-yamada', 'xlarge');
+      s.recordSteps('s-yamada', 24680);
+    });
+    const bad = [];
+    for (const hash of ['home', 'records', 'records-month', 'me', 'me-goal', 'me-share', 'me-profile', 'me-profile-height']) {
+      await phone.evaluate((h) => (location.hash = h), hash);
+      await phone.waitForTimeout(250);
+      bad.push(
+        ...(await phone.evaluate((h) => {
+          const out = [];
+          const walker = document.createTreeWalker(document.querySelector('[data-screen]'), NodeFilter.SHOW_TEXT);
+          while (walker.nextNode()) {
+            const n = walker.currentNode;
+            const e = n.parentElement;
+            if (!n.data.trim() || e.closest('[aria-hidden="true"], .visually-hidden, svg')) continue;
+            const range = document.createRange();
+            range.selectNodeContents(n);
+            const box = e.closest('button')?.getBoundingClientRect() ?? { left: 0, right: innerWidth };
+            for (const r of range.getClientRects()) {
+              if (r.width > 1 && (r.left < box.left - 1 || r.right > box.right + 1)) out.push(`${h}：${n.data.trim().slice(0, 12)}`);
+            }
+          }
+          return out;
+        }, hash)),
+      );
+    }
+    assert(bad.length === 0, `はみ出し ${bad.slice(0, 4).join(' / ')}`);
+  } finally {
+    await phone.close();
+  }
+});
+
+await test('69 ログアウトしても、はじめの画面・ログインの画面は さいごに 使った 文字の大きさの まま（M-06）', async () => {
+  const phone = await openHomePhone();
+  const size = () => phone.evaluate(() => document.documentElement.dataset.textSize ?? 'normal');
+  try {
+    await phone.evaluate(async () => (await import('/src/lib/store.ts')).setTextSize('s-yamada', 'xlarge'));
+    await phone.waitForFunction(() => document.documentElement.dataset.textSize === 'xlarge');
+    for (const hash of ['login-name', 'register-name']) {
+      await phone.evaluate(async (h) => {
+        (await import('/src/lib/store.ts')).logoutAppUser();
+        location.hash = h;
+      }, hash);
+      await phone.waitForTimeout(250);
+      assert((await size()) === 'xlarge', `${hash} の 文字が ${await size()}`);
+    }
+    // 管理者の 画面は いつも ふつう
+    await phone.evaluate(() => (location.hash = 'admin-login'));
+    await phone.waitForTimeout(250);
+    assert((await size()) === 'normal', '管理者の 画面まで 大きい');
+  } finally {
+    await phone.close();
+  }
+});
+
 // ---- まとめ ----
 await test('27 画面のエラー・警告が出ていない', async () => {
   const filtered = problems.filter((p) => !/favicon\.ico|fonts\.(googleapis|gstatic)/i.test(p));
