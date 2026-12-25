@@ -17,6 +17,7 @@ import { normalizeName } from './names.ts';
 import { buildSampleUsers, gameSeed, SAMPLE_CARE_MANAGER_ID, SAMPLE_FACILITY_ID, sampleHistory } from './sampleData.ts';
 import { SAMPLES_ENABLED, withoutSamples } from './samplePolicy.ts';
 import { serverConfig } from './serverConfig.ts';
+import { clearSocialLocal } from './socialSeen.ts';
 import { readJson, removeKey, writeJson } from './storage.ts';
 import { userFromPulled, type PulledUser } from './syncMerge.ts';
 import { clearSyncData, isTracked, trackGame, trackGoal, trackProfile, trackRegister, trackShare, trackSteps } from './syncQueue.ts';
@@ -401,5 +402,6 @@ export function resetAll(at: Date = currentTime()): void {
   removeKey(OLD_SESSION_KEY);
   clearSyncData();
   clearServerAdminSession();
+  clearSocialLocal();
   commit({ version: 2, users: SAMPLES_ENABLED ? buildSampleUsers(at) : [], sessionUserId: null, adminSessionId: null, sampleDay: dayKey(at) });
 }
