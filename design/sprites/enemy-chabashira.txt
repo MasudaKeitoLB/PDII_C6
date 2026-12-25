@@ -1,0 +1,25 @@
+name: ちゃばしら
+palette:
+k #1E1B18 りんかく・目
+w #FFFFFF 湯のみ
+v #C3D0E8 湯のみの かげ
+b #3D7FCC 青い もよう
+g #6CC04A お茶
+y #FFC53D 茶ばしら
+grid:
+......kyyk......
+...kkkkyykkkk...
+..kggggyyggggk..
+..kggggyyggggk..
+..kwggggggggvk..
+..kwwggggggvvk..
+..kwwwwwwwwvvk..
+..kwkkwwwwkkvk..
+..kwkkwwwwkkvk..
+..kwwwwwwwwvvk..
+..kbwwbbwwbbwk..
+..kwbbwwbbwwbk..
+..kbbbbbbbbbbk..
+..kwwwwwwwwvvk..
+...kwwwwwvvvk...
+....kkkkkkkk....

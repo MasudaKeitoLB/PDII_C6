@@ -1,0 +1,25 @@
+name: ぺったんうす
+palette:
+k #1E1B18 りんかく・目
+w #FFFFFF もち
+v #C3D0E8 もちの かげ
+c #B87736 木
+C #D9A05A 木の ひかり
+T #7F4F22 木の かげ
+grid:
+.......kkk....TT
+......kCcck..TT.
+......kCcccTTT..
+.......kCccTk...
+...kkkk.kccck...
+..kwwwwkkkkk....
+.kwwwwwwwwwwkk..
+kwwwwwwwwwwwvvk.
+kkkkkkkkkkkkkkkk
+kCCcccccccccTTTk
+.kCckkcccckkTTk.
+.kCckkcccckkTTk.
+..kCcccccccTTk..
+..kCcccccccTTk..
+.kCCccccccTTTTk.
+.kkkkkkkkkkkkkk.
