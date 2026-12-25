@@ -1800,7 +1800,14 @@ await test('64 着がえ：押すと その場で 上の すがたが かわり�
   await page.waitForSelector('aside');
   await go('treasure-dress');
   assert((await looks()) === 'hat-sakura|cloth-kon|', `開きなおすと ${await looks()}`);
+  // たくさん 持っていても、いま 着けている ものが 一覧の 上に ある
+  await giveItems(['hat-mugiwara', 'hat-keito']);
   await btnLike(/^ぼうし/).click();
+  await row(await nameOf('hat-keito')).click();
+  await btn('これに する').click();
+  await btnLike(/^ぼうし/).click();
+  const second = await page.getByRole('radio').nth(1).innerText();
+  assert(second.includes(await nameOf('hat-keito')), `一覧の 2つ目が ${second}`);
   await page.getByRole('radio', { name: 'はじめの すがた' }).click();
   assert((await looks()) === '|cloth-kon|', 'ぼうしだけ はじめに もどらない');
 });

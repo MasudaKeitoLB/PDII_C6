@@ -31,8 +31,13 @@ export function DressScreen() {
   const user = useUser();
   const { look } = playOf(user);
   const counts = itemCounts(playOf(user));
-  const owned = (slot: Slot) => ALL_ITEMS.filter((i) => i.slot === slot && counts[i.id] > 0);
   const [slot, setSlot] = useState<Slot | null>(null);
+  /** 一覧を 開いた ときに 着けていた もの。たくさん 持っていても すぐ 見つかるように、一覧の 上に 出す */
+  const [wornFirst, setWornFirst] = useState<string | null>(null);
+  const open = (id: Slot) => {
+    setWornFirst(look[id]);
+    setSlot(id);
+  };
 
   if (slot === null) {
     return (
@@ -41,7 +46,7 @@ export function DressScreen() {
         <Preview look={look} />
         <div className={s.rows}>
           {SLOTS.map(({ slot: id, label }) => (
-            <PlayRow key={id} item={look[id]} label={label} text={itemDef(look[id] ?? '')?.name ?? FIRST_LOOK} onClick={() => setSlot(id)} chevron />
+            <PlayRow key={id} item={look[id]} label={label} text={itemDef(look[id] ?? '')?.name ?? FIRST_LOOK} onClick={() => open(id)} chevron />
           ))}
         </div>
       </Screen>
@@ -49,7 +54,8 @@ export function DressScreen() {
   }
 
   const { label } = SLOTS.find((x) => x.slot === slot)!;
-  const items = owned(slot);
+  const owned = ALL_ITEMS.filter((i) => i.slot === slot && counts[i.id] > 0);
+  const items = [...owned.filter((i) => i.id === wornFirst), ...owned.filter((i) => i.id !== wornFirst)];
   const choose = (item: string | null) => updatePlay(user.id, (p) => wear(p, slot, item, now().toISOString()));
   return (
     <Screen key={slot} title={`着がえ ${label}`} onBack={() => setSlot(null)} footer={<Button onClick={() => setSlot(null)}>これに する</Button>}>
