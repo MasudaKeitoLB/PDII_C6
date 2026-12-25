@@ -53,6 +53,15 @@ const AREAS = {
       'ukiwakka', 'hokakebune', 'pikatoudai', 'zabunami', 'takotsubo', 'tamatebako', 'nyuudou',
     ],
   },
+  area5: {
+    title: 'エリア5　みのりの里山（秋）',
+    scene: 'linear-gradient(#F0C27A 0 80%, #C98A2B 80% 100%)',
+    sceneLabel: '夕やけと 金の 田んぼ',
+    ids: [
+      'kakashidon', 'kakibee', 'igaguri', 'kinokogasa', 'susukippo', 'akiakane', 'komedawara',
+      'momijinote', 'buraminomushi', 'koromusubi', 'hokuhokuimo', 'tsububudou', 'juugoya', 'ooichou',
+    ],
+  },
 };
 
 const names = Object.fromEntries(listSprites().map((s) => [s.id, s.name]));

@@ -1,0 +1,23 @@
+name: もみじのて
+palette:
+k #1E1B18 りんかく・目
+r #E0492B 葉
+R #A63D2F 葉の かげ・くき
+l #FFA25E 葉の すじ
+grid:
+.......kk.......
+......krrk......
+.kkk..krrk..kkk.
+.krrkkrlrrkkrrk.
+.krlrkrlrrkrlRk.
+..krlrrlrrrlRk..
+..krrlrlrrlrRk..
+kkkrrrllrlrRRkkk
+krrrkkrlrrkkRRRk
+.krlkkrlrrkklRk.
+..krrllllllrRk..
+..krrrrllrRRRk..
+..kkkkrllRkkkk..
+......kRRk......
+.......RR.......
+.......RR.......

@@ -1,0 +1,25 @@
+name: かきべえ
+palette:
+k #1E1B18 りんかく・目
+o #E8862B 実
+O #B85F1A 実の かげ
+l #FFC98A ひかり
+g #3E8A4A へた・葉の かげ
+h #6CC04A へた・葉
+grid:
+.......kk.kkkk..
+.......kkkhhgk..
+.......kkkhgk...
+..kkkkkggkkkkk..
+.kogggghhggggOk.
+kologghhhhggoOOk
+kollogghhggooOOk
+kolooooggooooOOk
+kolookkookkooOOk
+kooookkookkooOOk
+kooooooooooooOOk
+kooooookkoooOOOk
+koooooooooooOOOk
+.koooooooooOOOk.
+.kkooooooOOOOkk.
+...kkkkkkkkkk...
