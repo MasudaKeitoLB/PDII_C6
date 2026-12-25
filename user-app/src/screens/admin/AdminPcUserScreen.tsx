@@ -2,14 +2,15 @@ import { useState } from 'react';
 import { SegmentedControl } from '../../components/SegmentedControl';
 import pressable from '../../components/pressable.module.css';
 import { useAppState } from '../../flow/AppState';
-import { careLevelLabel, careManagerName, dayRecords } from '../../lib/admin';
-import { formatDateTime, now, WEEKDAYS } from '../../lib/dates';
+import { careLevelLabel, careManagerName, dayRecords, stepsToGoal } from '../../lib/admin';
+import { formatDateTime, WEEKDAYS } from '../../lib/dates';
 import { formatKcal, formatKm, formatSteps } from '../../lib/health';
 import { DiffLabel } from './AdminBits';
 import { AdminChart } from './AdminChart';
 import { isPeriod, useAdminSelectedUser, useRemembered } from './adminData';
 import { GoalDialog } from './GoalDialog';
 import { PcLayout } from './PcLayout';
+import { canEditUserMeta, UserMetaDialog } from './UserMetaDialog';
 import s from './adminPc.module.css';
 
 /**
@@ -20,7 +21,7 @@ export function AdminPcUserScreen() {
   const { navigate } = useAppState();
   const { account, user, summary, loading, error, refresh } = useAdminSelectedUser();
   const [period, setPeriod] = useRemembered('hoho.admin.pcPeriod', 'week', isPeriod);
-  const [editingGoal, setEditingGoal] = useState(false);
+  const [editing, setEditing] = useState<'goal' | 'meta' | null>(null);
   const toList = () => navigate('admin-pc-list');
 
   const breadcrumb = (current: string) => (
@@ -71,8 +72,7 @@ export function AdminPcUserScreen() {
     );
   }
 
-  const today = now();
-  const days = dayRecords(user, today, period === 'week' ? 7 : 30);
+  const days = dayRecords(user, summary.today, period === 'week' ? 7 : 30);
   const cm = careManagerName(user.careManagerId, user.careManagerName);
   const lastIndex = days.length - 1;
 
@@ -80,7 +80,13 @@ export function AdminPcUserScreen() {
     <PcLayout
       title="測定結果（PC）"
       account={account}
-      overlay={editingGoal && <GoalDialog user={user} onSaved={refresh} onClose={() => setEditingGoal(false)} />}
+      overlay={
+        editing === 'goal' ? (
+          <GoalDialog user={user} onSaved={refresh} onClose={() => setEditing(null)} />
+        ) : (
+          editing === 'meta' && <UserMetaDialog user={user} onSaved={refresh} onClose={() => setEditing(null)} />
+        )
+      }
     >
       {breadcrumb(`${user.name} さん`)}
       <div className={s.userHead}>
@@ -88,6 +94,11 @@ export function AdminPcUserScreen() {
         <p className={s.userSub}>
           {summary.age}歳・{careLevelLabel(user)}・担当ケアマネージャー：{cm ?? 'なし'}
         </p>
+        {canEditUserMeta(account) && (
+          <button type="button" className={`${pressable.pressable} ${s.userEdit}`} onClick={() => setEditing('meta')}>
+            情報を変える
+          </button>
+        )}
         <p className={s.userStamp}>
           {summary.lastSyncAt ? `${formatDateTime(summary.lastSyncAt)} 時点のデータ` : 'まだ 記録が届いていません'}
         </p>
@@ -131,7 +142,7 @@ export function AdminPcUserScreen() {
             {formatSteps(summary.goal)}
             <span className={s.statUnit}> 歩</span>
           </p>
-          <button type="button" className={`${pressable.pressable} ${s.statChange}`} onClick={() => setEditingGoal(true)}>
+          <button type="button" className={`${pressable.pressable} ${s.statChange}`} onClick={() => setEditing('goal')}>
             変更する
           </button>
         </section>
@@ -180,7 +191,7 @@ export function AdminPcUserScreen() {
           <tbody>
             {days.map((d, i) => {
               const isToday = i === lastIndex;
-              const left = summary.goal - d.steps;
+              const left = stepsToGoal(d, summary);
               return (
                 <tr key={d.date.getTime()} className={isToday ? s.dailyToday : undefined}>
                   <th scope="row">
@@ -189,8 +200,7 @@ export function AdminPcUserScreen() {
                   <td className={s.dailySteps}>{formatSteps(d.steps)}歩</td>
                   <td>{formatKm(d.distanceKm)} km</td>
                   <td>{formatKcal(d.kcal)} kcal</td>
-                  {/* 過去の日も 今の目標と くらべる（目標の変更の記録は まだ持たない） */}
-                  <td>{left <= 0 ? <span className={s.achieved}>達成</span> : <span className={s.left}>あと {formatSteps(left)}歩</span>}</td>
+                  <td>{left === 0 ? <span className={s.achieved}>達成</span> : <span className={s.left}>あと {formatSteps(left)}歩</span>}</td>
                 </tr>
               );
             })}

@@ -6,7 +6,7 @@ import { GoalPicker } from '../../components/GoalPicker';
 import { updateAdminUserGoal } from '../../lib/adminServer';
 import { serverConfig } from '../../lib/serverConfig';
 import { setGoal } from '../../lib/store';
-import type { AppUser } from '../../lib/types';
+import type { AdminViewUser } from '../../lib/admin';
 import s from './adminPhone.module.css';
 
 /**
@@ -15,7 +15,7 @@ import s from './adminPhone.module.css';
  * 閉じていれば 次に開いたときに 取りこむ（lib/sync.ts の pullGoal）。ブラウザの中だけのモードでは すぐ反映される。
  * だれが決めるかは まだ決まっていない（16章）ので、本人と相談して決める前提の文をそえる。
  */
-export function GoalDialog({ user, onSaved, onClose }: { user: AppUser; onSaved?: () => void; onClose: () => void }) {
+export function GoalDialog({ user, onSaved, onClose }: { user: AdminViewUser; onSaved?: () => void; onClose: () => void }) {
   const [goal, setGoalDraft] = useState(user.dailyGoalSteps);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

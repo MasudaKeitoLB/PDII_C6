@@ -267,6 +267,14 @@
   color: var(--color-sumi-soft);
 }
 
+/* 担当の方が まだ いないときの 案内 */
+.targetWait {
+  margin: 10px 0 6px;
+  font-size: var(--fs-note);
+  line-height: 1.5;
+  color: var(--color-sumi-soft);
+}
+
 /* 見せています：150×32 */
 .statusPill {
   display: inline-flex;

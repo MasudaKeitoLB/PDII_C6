@@ -2,11 +2,10 @@
 // ブラウザにも React の画面状態にも 頼らない純粋なパース処理を含み、node --test で単体テストできる。
 
 import { useSyncExternalStore } from 'react';
-import { newGame } from './game.ts';
 import { callRpc } from './server.ts';
 import { serverConfig } from './serverConfig.ts';
-import { readJson, removeKey, writeJson } from './storage.ts';
-import type { AdminAccount, AppUser, CompleteBirthday, Gender } from './types.ts';
+import { removeKey } from './storage.ts';
+import type { AdminAccount } from './types.ts';
 
 const ADMIN_SESSION_KEY = 'hoho.admin.session.v1';
 export const ADMIN_ENTRY_CODE = '1507';
@@ -28,9 +27,32 @@ function isValidToken(value: unknown): value is string {
   return typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
 }
 
+/**
+ * 管理者のログインは、この タブを 閉じると 消える所（sessionStorage）だけに 置く。
+ * 施設の みんなで使う パソコンに ログインが 残らないようにするため（H-05）。使えないときは メモリ（cachedSession）だけで 動く
+ */
+function readStored(): unknown {
+  // 前の版は localStorage に 残していた。見つけたら 消す（取りこまない。もう一度 ログインしてもらう）
+  removeKey(ADMIN_SESSION_KEY);
+  try {
+    return JSON.parse(window.sessionStorage.getItem(ADMIN_SESSION_KEY) ?? 'null');
+  } catch {
+    return null;
+  }
+}
+
+function writeStored(session: StoredAdminSession | null): void {
+  try {
+    if (session) window.sessionStorage.setItem(ADMIN_SESSION_KEY, JSON.stringify(session));
+    else window.sessionStorage.removeItem(ADMIN_SESSION_KEY);
+  } catch {
+    // 保存できない環境でも、このページを 開いている間は 使える
+  }
+}
+
 function readSession(): StoredAdminSession | null {
   if (cachedSession !== undefined) return cachedSession;
-  const raw = readJson<unknown>(ADMIN_SESSION_KEY, null);
+  const raw = readStored();
   if (typeof raw === 'object' && raw !== null) {
     const r = raw as Record<string, unknown>;
     const account = parseAdminAccount(r.account);
@@ -45,8 +67,8 @@ function readSession(): StoredAdminSession | null {
 
 function writeSession(session: StoredAdminSession | null): void {
   cachedSession = session;
-  if (session) writeJson(ADMIN_SESSION_KEY, session);
-  else removeKey(ADMIN_SESSION_KEY);
+  writeStored(session);
+  if (!session) removeKey(ADMIN_SESSION_KEY);
   listeners.forEach((l) => l());
 }
 
@@ -93,116 +115,131 @@ export function parseAdminAccount(raw: unknown): AdminAccount | null {
   };
 }
 
-function parseBirthday(raw: unknown): CompleteBirthday | null {
-  if (typeof raw !== 'string') return null;
-  const m = raw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  if (!m) return null;
-  const year = Number(m[1]);
-  const month = Number(m[2]);
-  const day = Number(m[3]);
-  const d = new Date(year, month - 1, day);
-  if (d.getFullYear() !== year || d.getMonth() !== month - 1 || d.getDate() !== day) return null;
-  return { year, month, day };
+/**
+ * サーバーが 管理者に 見せる 利用者（M-03）。生年月日・性別・身長・体重は サーバーが 返さないので、ここにも ない。
+ * 距離と カロリーは サーバーが 計算した 数（画面に 出す けたに 丸めてある）を そのまま 出す
+ */
+export interface AdminServerUser {
+  id: string;
+  name: string;
+  kana: string | null;
+  nickname: string;
+  age: number;
+  careLevel: string | null;
+  dailyGoalSteps: number;
+  facilityId: string;
+  careManagerId: string | null;
+  careManagerName: string | null;
+  /** 日ごとの歩数（日付 YYYY-MM-DD → 歩数） */
+  days: Record<string, number>;
+  /** 日ごとの 歩いた距離と 消費カロリー */
+  metrics: Record<string, DayMetrics>;
+  /** その日の 目標歩数（M-09）。一覧では 空 */
+  dayGoals: Record<string, number>;
+  lastSyncAt: string | null;
+  registeredAt: string;
 }
 
+export interface DayMetrics {
+  distanceKm: number;
+  kcal: number;
+}
+
+const DAY_KEY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** 日本の日付（YYYY-MM-DD）。サーバーの「今日」と 同じ 分けかた。パソコンの 時間帯の 設定に よらない */
+export function japanDayKey(at: Date): string {
+  return new Date(at.getTime() + 9 * 3_600_000).toISOString().slice(0, 10);
+}
+
+const isCount = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
+const textOrNull = (v: unknown): string | null => (typeof v === 'string' && v.trim() !== '' ? v : null);
+
+/** 日付 → 数 の表。形の おかしい 分だけ 捨てる */
 function parseDays(raw: unknown): Record<string, number> {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return {};
   const out: Record<string, number> = {};
   for (const [key, val] of Object.entries(raw)) {
-    if (/^\d{4}-\d{2}-\d{2}$/.test(key) && typeof val === 'number' && Number.isFinite(val) && val >= 0) {
-      out[key] = Math.floor(val);
-    }
+    if (DAY_KEY.test(key) && isCount(val)) out[key] = Math.floor(val);
   }
   return out;
 }
 
-function isGender(v: unknown): v is Gender {
-  return v === 'female' || v === 'male' || v === 'unanswered';
+function parseMetrics(raw: unknown): Record<string, DayMetrics> {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return {};
+  const out: Record<string, DayMetrics> = {};
+  for (const [key, val] of Object.entries(raw)) {
+    const m = val as { distanceKm?: unknown; kcal?: unknown } | null;
+    if (DAY_KEY.test(key) && isCount(m?.distanceKm) && isCount(m?.kcal)) out[key] = { distanceKm: m.distanceKm, kcal: m.kcal };
+  }
+  return out;
 }
 
-export function parseAdminUser(raw: unknown): AppUser | null {
+/** today：サーバーの「今日」（todayDistanceKm・todayKcal が どの日の 数か） */
+export function parseAdminUser(raw: unknown, today: string): AdminServerUser | null {
   if (typeof raw !== 'object' || raw === null) return null;
   const r = raw as Record<string, unknown>;
-  const birthday = parseBirthday(r.birthday);
-  const heightCm = Number(r.heightCm);
-  const weightKg = Number(r.weightKg);
-  const dailyGoalSteps = Number(r.dailyGoalSteps);
   if (
     typeof r.id !== 'string' ||
     r.id === '' ||
     typeof r.name !== 'string' ||
     r.name === '' ||
-    !birthday ||
-    !isGender(r.gender) ||
-    !Number.isFinite(heightCm) ||
-    heightCm <= 0 ||
-    !Number.isFinite(weightKg) ||
-    weightKg <= 0 ||
-    !Number.isFinite(dailyGoalSteps) ||
-    dailyGoalSteps <= 0
+    !isCount(r.age) ||
+    !isCount(r.dailyGoalSteps) ||
+    r.dailyGoalSteps <= 0
   ) {
     return null;
   }
-
-  const lastSyncAt = typeof r.lastSyncAt === 'string' && !Number.isNaN(Date.parse(r.lastSyncAt)) ? r.lastSyncAt : null;
-  const registeredAt = typeof r.registeredAt === 'string' && !Number.isNaN(Date.parse(r.registeredAt)) ? r.registeredAt : new Date(0).toISOString();
+  const date = (v: unknown) => (typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? v : null);
 
   return {
     id: r.id,
     name: r.name,
-    kana: typeof r.kana === 'string' && r.kana.trim() !== '' ? r.kana : null,
-    birthday,
-    letter: null,
-    nickname: typeof r.nickname === 'string' && r.nickname !== '' ? r.nickname : r.name,
-    gender: r.gender,
-    heightCm,
-    weightKg,
-    dailyGoalSteps: Math.round(dailyGoalSteps),
-    careLevel: typeof r.careLevel === 'string' && r.careLevel.trim() !== '' ? r.careLevel : null,
+    kana: textOrNull(r.kana),
+    // 呼び名は サーバーが 返さない。名前でさがす（matchesName）ために 名前を 入れておく
+    nickname: r.name,
+    age: Math.floor(r.age),
+    careLevel: textOrNull(r.careLevel),
+    dailyGoalSteps: Math.round(r.dailyGoalSteps),
     facilityId: typeof r.facilityId === 'string' ? r.facilityId : '',
-    careManagerId: typeof r.careManagerId === 'string' && r.careManagerId !== '' ? r.careManagerId : null,
-    careManagerName: typeof r.careManagerName === 'string' && r.careManagerName.trim() !== '' ? r.careManagerName : null,
-    shares: {
-      facility: { agreed: true, changedAt: registeredAt },
-      careManager: { agreed: true, changedAt: registeredAt },
-    },
-    textSize: 'normal',
+    careManagerId: textOrNull(r.careManagerId),
+    careManagerName: textOrNull(r.careManagerName),
     days: parseDays(r.days),
-    lastSyncAt,
-    game: newGame(0),
-    registeredAt,
-    sample: false,
+    metrics: { ...parseMetrics({ [today]: { distanceKm: r.todayDistanceKm, kcal: r.todayKcal } }), ...parseMetrics(r.dailyMetrics) },
+    dayGoals: parseDays(r.dayGoals),
+    lastSyncAt: date(r.lastSyncAt),
+    registeredAt: date(r.registeredAt) ?? new Date(0).toISOString(),
   };
 }
 
-function parseDate(raw: unknown): Date | null {
-  if (typeof raw !== 'string') return null;
-  const ms = Date.parse(raw);
-  return Number.isNaN(ms) ? null : new Date(ms);
+/** 返事の「いつの データか」と「今日」。today が ない（前の版の）サーバーでは、受け取った時刻の 日本の日付 */
+function parseStamp(r: Record<string, unknown>): { fetchedAt: Date; today: string } | null {
+  const ms = typeof r.fetchedAt === 'string' ? Date.parse(r.fetchedAt) : Number.NaN;
+  if (r.status !== 'ok' || Number.isNaN(ms)) return null;
+  const fetchedAt = new Date(ms);
+  return { fetchedAt, today: typeof r.today === 'string' && DAY_KEY.test(r.today) ? r.today : japanDayKey(fetchedAt) };
 }
 
-export function parseAdminListReply(raw: unknown): { fetchedAt: Date; users: AppUser[] } | null {
+/**
+ * 一覧の返事。読めない人だけを のぞく。
+ * ひとりも 読めないときは 返事の形が ちがう（サーバーの SQL と アプリの 版が ちがう）ので null。「だれもいない」と まちがえて 出さないため
+ */
+export function parseAdminListReply(raw: unknown): { fetchedAt: Date; today: string; users: AdminServerUser[] } | null {
   if (typeof raw !== 'object' || raw === null) return null;
   const r = raw as Record<string, unknown>;
-  if (r.status !== 'ok' || !Array.isArray(r.users)) return null;
-  const fetchedAt = parseDate(r.fetchedAt);
-  if (!fetchedAt) return null;
-  const users: AppUser[] = [];
-  for (const item of r.users) {
-    const user = parseAdminUser(item);
-    if (user) users.push(user);
-  }
-  return { fetchedAt, users };
+  const stamp = parseStamp(r);
+  if (!stamp || !Array.isArray(r.users)) return null;
+  const users = r.users.map((item) => parseAdminUser(item, stamp.today)).filter((u) => u !== null);
+  if (users.length === 0 && r.users.length > 0) return null;
+  return { ...stamp, users };
 }
 
-export function parseAdminDetailReply(raw: unknown): { fetchedAt: Date; user: AppUser } | null {
+export function parseAdminDetailReply(raw: unknown): { fetchedAt: Date; today: string; user: AdminServerUser } | null {
   if (typeof raw !== 'object' || raw === null) return null;
   const r = raw as Record<string, unknown>;
-  if (r.status !== 'ok') return null;
-  const fetchedAt = parseDate(r.fetchedAt);
-  const user = parseAdminUser(r.user);
-  if (!fetchedAt || !user) return null;
-  return { fetchedAt, user };
+  const stamp = parseStamp(r);
+  const user = stamp && parseAdminUser(r.user, stamp.today);
+  return user ? { ...stamp, user } : null;
 }
 
 // ---------- RPC 呼び出し ----------
@@ -213,6 +250,7 @@ interface AdminRpcReply {
   account?: unknown;
   seconds?: unknown;
   dailyGoalSteps?: unknown;
+  careManagers?: unknown;
 }
 
 export type AdminLoginOutcome =
@@ -258,7 +296,7 @@ export async function logoutAdminOnServer(): Promise<void> {
 }
 
 export type AdminListOutcome =
-  | { status: 'ok'; fetchedAt: Date; users: AppUser[] }
+  | { status: 'ok'; fetchedAt: Date; today: string; users: AdminServerUser[] }
   | { status: 'invalid_token' }
   | { status: 'offline' };
 
@@ -273,11 +311,11 @@ export async function fetchAdminUsers(): Promise<AdminListOutcome> {
   }
   const parsed = parseAdminListReply(res.data);
   if (!parsed) return { status: 'offline' };
-  return { status: 'ok', fetchedAt: parsed.fetchedAt, users: parsed.users };
+  return { status: 'ok', ...parsed };
 }
 
 export type AdminDetailOutcome =
-  | { status: 'ok'; fetchedAt: Date; user: AppUser }
+  | { status: 'ok'; fetchedAt: Date; today: string; user: AdminServerUser }
   | { status: 'forbidden' }
   | { status: 'invalid_token' }
   | { status: 'offline' };
@@ -294,7 +332,7 @@ export async function fetchAdminUserDetail(userId: string): Promise<AdminDetailO
   if (res.data.status === 'forbidden') return { status: 'forbidden' };
   const parsed = parseAdminDetailReply(res.data);
   if (!parsed) return { status: 'offline' };
-  return { status: 'ok', fetchedAt: parsed.fetchedAt, user: parsed.user };
+  return { status: 'ok', ...parsed };
 }
 
 export type AdminSetGoalOutcome =
@@ -320,4 +358,63 @@ export async function updateAdminUserGoal(userId: string, goal: number): Promise
     return { status: 'ok', dailyGoalSteps: Number.isFinite(updated) ? updated : goal };
   }
   return { status: 'offline' };
+}
+
+/** 担当に えらべる ケアマネージャー（同じ施設の いま使える アカウント） */
+export interface CareManagerOption {
+  id: string;
+  name: string;
+}
+
+export type CareManagersOutcome =
+  | { status: 'ok'; careManagers: CareManagerOption[] }
+  | { status: 'forbidden' }
+  | { status: 'invalid_token' }
+  | { status: 'offline' };
+
+/** 担当を えらぶための 一覧。施設のスタッフだけ（H-01） */
+export async function fetchCareManagers(): Promise<CareManagersOutcome> {
+  const session = readSession();
+  if (!session) return { status: 'invalid_token' };
+  const res = await callRpc<AdminRpcReply>('hoho_admin_list_care_managers', { p_token: session.token });
+  if (!res.ok) return { status: 'offline' };
+  if (res.data.status === 'invalid_token') {
+    writeSession(null);
+    return { status: 'invalid_token' };
+  }
+  if (res.data.status === 'forbidden') return { status: 'forbidden' };
+  if (res.data.status !== 'ok' || !Array.isArray(res.data.careManagers)) return { status: 'offline' };
+  const careManagers = res.data.careManagers.flatMap((raw: unknown) => {
+    const r = raw as { id?: unknown; name?: unknown } | null;
+    const id = textOrNull(r?.id);
+    const name = textOrNull(r?.name);
+    return id && name ? [{ id, name }] : [];
+  });
+  return { status: 'ok', careManagers };
+}
+
+/** 管理者が 登録する 利用者の情報。null は「なし」 */
+export interface UserMeta {
+  careManagerId: string | null;
+  careLevel: string | null;
+  kana: string | null;
+}
+
+export type UpdateUserMetaOutcome = { status: 'ok' | 'forbidden' | 'invalid' | 'invalid_token' | 'offline' };
+
+/** 担当・介護レベル・よみがなを 変える。施設のスタッフだけ（H-01） */
+export async function updateAdminUserMeta(userId: string, meta: UserMeta): Promise<UpdateUserMetaOutcome> {
+  const session = readSession();
+  if (!session) return { status: 'invalid_token' };
+  const res = await callRpc<AdminRpcReply>('hoho_admin_update_user_meta', {
+    p_token: session.token,
+    p_user_id: userId,
+    p_care_manager_id: meta.careManagerId,
+    p_care_level: meta.careLevel,
+    p_kana: meta.kana,
+  });
+  if (!res.ok) return { status: 'offline' };
+  const { status } = res.data;
+  if (status === 'invalid_token') writeSession(null);
+  return { status: status === 'ok' || status === 'forbidden' || status === 'invalid' || status === 'invalid_token' ? status : 'offline' };
 }

@@ -8,40 +8,26 @@ import { Dialog } from '../../components/Dialog';
 import { Heading, Note, Screen } from '../../components/Screen';
 import pressable from '../../components/pressable.module.css';
 import { useAppState, useUser } from '../../flow/AppState';
-import { SHARE_TARGETS } from '../../lib/shareTargets';
+import { serverConfig } from '../../lib/serverConfig';
+import { SHARED_ITEMS, shareTargetsOf } from '../../lib/shareTargets';
 import { setShare } from '../../lib/store';
 import type { ShareTarget } from '../../lib/types';
 import s from './me.module.css';
 
-const TARGETS: { id: ShareTarget; icon: string; name: string; sub: string; dialogName: string; who: string }[] = [
-  {
-    id: 'facility',
-    icon: facilityIcon,
-    name: SHARE_TARGETS.facility.name,
-    sub: SHARE_TARGETS.facility.role,
-    dialogName: SHARE_TARGETS.facility.name,
-    who: '施設のスタッフ',
-  },
-  {
-    id: 'careManager',
-    icon: personIcon,
-    name: SHARE_TARGETS.careManager.role,
-    sub: `${SHARE_TARGETS.careManager.name} さん`,
-    dialogName: `${SHARE_TARGETS.careManager.name}さん`,
-    who: `${SHARE_TARGETS.careManager.name.split(' ')[0]}さん`,
-  },
-];
+const ICONS: Record<ShareTarget, string> = { facility: facilityIcon, careManager: personIcon };
 
 /**
  * M-03 記録を見せる相手（M-14・N-14・N-15）：相手ごとに 見せるのを やめられる。見せているもの・見せていないものを いつも表示。
+ * 相手の名前は その人の 担当の方・施設。担当の方が まだ いないときは、だれかの名前を 出さずに そう書く（H-01）。
  * M-04 見せるのをやめる確認（N-07）：大事な操作の前に確認する。やめても あとで また見せられる。
  */
 export function ShareTargetsScreen({ confirm }: { confirm?: ShareTarget }) {
   const { navigate } = useAppState();
   const user = useUser();
   const [stopping, setStopping] = useState<ShareTarget | null>(confirm && user.shares[confirm].agreed ? confirm : null);
-  const anyShared = TARGETS.some((t) => user.shares[t.id].agreed);
-  const target = TARGETS.find((t) => t.id === stopping);
+  const targets = shareTargetsOf(user, serverConfig.status === 'on');
+  const anyShared = targets.some((t) => t.registered && user.shares[t.id].agreed);
+  const target = targets.find((t) => t.id === stopping);
 
   const closeDialog = () => {
     setStopping(null);
@@ -56,7 +42,7 @@ export function ShareTargetsScreen({ confirm }: { confirm?: ShareTarget }) {
         target && (
           <Dialog label="見せるのをやめる確認" onClose={closeDialog}>
             <div className={s.confirm}>
-              <img className={target.id === 'facility' ? s.confirmFacility : s.confirmPerson} src={target.icon} alt="" />
+              <img className={target.id === 'facility' ? s.confirmFacility : s.confirmPerson} src={ICONS[target.id]} alt="" />
               <p className={s.confirmTitle}>
                 {target.dialogName}に
                 <br />
@@ -91,30 +77,37 @@ export function ShareTargetsScreen({ confirm }: { confirm?: ShareTarget }) {
       <Heading className={s.heading}>記録を見せる相手</Heading>
       <section className={s.sharedInfo} aria-label="見せているもの">
         {anyShared ? (
-          <p className={s.sharedWhat}>見せているもの：歩数・歩いた距離・消費カロリー</p>
+          <p className={s.sharedWhat}>見せているもの：{SHARED_ITEMS}</p>
         ) : (
           <p className={s.sharedWhat}>いまは だれにも 見せていません</p>
         )}
         <p className={s.sharedNot}>いる場所は 見せていません</p>
       </section>
-      {TARGETS.map((t) => {
+      {targets.map((t) => {
         const agreed = user.shares[t.id].agreed;
+        // 担当の方が まだ いない間は、同意していても だれも 見ていない
+        const shown = agreed && t.registered;
         return (
           <section key={t.id} className={s.targetCard} aria-label={t.name}>
-            <img className={s.targetIcon} src={t.icon} alt="" />
+            <img className={s.targetIcon} src={ICONS[t.id]} alt="" />
             <p className={s.targetName}>{t.name}</p>
             <p className={s.targetSub}>{t.sub}</p>
-            <p className={`${s.statusPill} ${agreed ? s.statusOn : s.statusOff}`}>
-              <img className={agreed ? s.statusCheck : s.statusCross} src={agreed ? checkIcon : crossIcon} alt="" />
-              {agreed ? '見せています' : '見せていません'}
+            <p className={`${s.statusPill} ${shown ? s.statusOn : s.statusOff}`}>
+              <img className={shown ? s.statusCheck : s.statusCross} src={shown ? checkIcon : crossIcon} alt="" />
+              {shown ? '見せています' : '見せていません'}
             </p>
-            <button
-              type="button"
-              className={`${pressable.pressable} ${pressable.shallow} ${s.targetButton}`}
-              onClick={() => (agreed ? setStopping(t.id) : setShare(user.id, t.id, true))}
-            >
-              {agreed ? '見せるのを やめる' : 'また 見せる'}
-            </button>
+            {!t.registered && (
+              <p className={s.targetWait}>{agreed ? '施設が 登録すると、その方にも 見せます' : '施設が 登録すると、見せるか どうかを ここで 選べます'}</p>
+            )}
+            {(agreed || t.registered) && (
+              <button
+                type="button"
+                className={`${pressable.pressable} ${pressable.shallow} ${s.targetButton}`}
+                onClick={() => (agreed ? setStopping(t.id) : setShare(user.id, t.id, true))}
+              >
+                {agreed ? '見せるのを やめる' : 'また 見せる'}
+              </button>
+            )}
           </section>
         );
       })}

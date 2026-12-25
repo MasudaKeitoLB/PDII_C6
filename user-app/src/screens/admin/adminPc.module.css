@@ -567,6 +567,18 @@
   line-height: 16px;
   color: var(--color-sumi-soft);
 }
+/* 利用者の情報を変える（施設のスタッフだけ） */
+.userEdit {
+  height: 38px;
+  margin-bottom: -11px;
+  padding: 0 18px 2px;
+  border-radius: 12px;
+  background: var(--color-white);
+  font-size: 15px;
+  font-weight: 700;
+  white-space: nowrap;
+  --depth: 3px;
+}
 /* データの時点：300×36 */
 .userStamp {
   min-width: 300px;

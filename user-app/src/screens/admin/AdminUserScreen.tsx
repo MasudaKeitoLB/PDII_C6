@@ -7,13 +7,14 @@ import { Screen } from '../../components/Screen';
 import { SegmentedControl } from '../../components/SegmentedControl';
 import pressable from '../../components/pressable.module.css';
 import { useAppState } from '../../flow/AppState';
-import { ageAndCare, dayRecords } from '../../lib/admin';
-import { formatDateTime, now } from '../../lib/dates';
+import { ageAndCare, careManagerName, dayRecords } from '../../lib/admin';
+import { formatDateTime } from '../../lib/dates';
 import { formatKcal, formatKm, formatSteps } from '../../lib/health';
 import { DiffLabel } from './AdminBits';
 import { AdminChart } from './AdminChart';
 import { isPeriod, useAdminSelectedUser, useRemembered } from './adminData';
 import { GoalDialog } from './GoalDialog';
+import { canEditUserMeta, UserMetaDialog } from './UserMetaDialog';
 import s from './adminPhone.module.css';
 
 /**
@@ -22,9 +23,9 @@ import s from './adminPhone.module.css';
  */
 export function AdminUserScreen() {
   const { navigate } = useAppState();
-  const { user, summary, loading, error, refresh } = useAdminSelectedUser();
+  const { account, user, summary, loading, error, refresh } = useAdminSelectedUser();
   const [period, setPeriod] = useRemembered('hoho.admin.phonePeriod', 'week', isPeriod);
-  const [editingGoal, setEditingGoal] = useState(false);
+  const [editing, setEditing] = useState<'goal' | 'meta' | null>(null);
   const back = () => navigate('admin-list');
 
   if (loading && !user) {
@@ -60,7 +61,7 @@ export function AdminUserScreen() {
     );
   }
 
-  const days = dayRecords(user, now(), period === 'week' ? 7 : 30);
+  const days = dayRecords(user, summary.today, period === 'week' ? 7 : 30);
 
   return (
     <Screen
@@ -78,7 +79,13 @@ export function AdminUserScreen() {
           </header>
         </>
       }
-      overlay={editingGoal && <GoalDialog user={user} onSaved={refresh} onClose={() => setEditingGoal(false)} />}
+      overlay={
+        editing === 'goal' ? (
+          <GoalDialog user={user} onSaved={refresh} onClose={() => setEditing(null)} />
+        ) : (
+          editing === 'meta' && <UserMetaDialog user={user} onSaved={refresh} onClose={() => setEditing(null)} />
+        )
+      }
     >
       <section className={s.todayCard} aria-label="本日の歩数">
         <p className={s.cardLabel}>本日の歩数</p>
@@ -163,10 +170,22 @@ export function AdminUserScreen() {
             <span className={s.goalUnit}> 歩</span>
           </p>
         </div>
-        <button type="button" className={`${pressable.pressable} ${s.changeButton}`} onClick={() => setEditingGoal(true)}>
+        <button type="button" className={`${pressable.pressable} ${s.changeButton}`} onClick={() => setEditing('goal')}>
           変更する
         </button>
       </section>
+
+      {canEditUserMeta(account) && (
+        <section className={s.metaCard} aria-label="担当ケアマネージャー">
+          <div>
+            <p className={s.cardLabel}>担当ケアマネージャー</p>
+            <p className={s.metaValue}>{careManagerName(user.careManagerId, user.careManagerName) ?? 'なし'}</p>
+          </div>
+          <button type="button" className={`${pressable.pressable} ${s.changeButton}`} onClick={() => setEditing('meta')}>
+            情報を変える
+          </button>
+        </section>
+      )}
 
       <p className={s.userNote}>本人が共有をやめると、この画面は見られなくなります</p>
     </Screen>

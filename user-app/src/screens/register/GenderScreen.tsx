@@ -14,7 +14,7 @@ const OPTIONS: { value: Gender; label: string }[] = [
   { value: 'unanswered', label: '答えない' },
 ];
 
-/** U-04 登録④ 性別：何に使うか（カロリーの計算）を書いておく */
+/** U-04 登録④ 性別：何に使うか（身長・体重の 最初の 目安。カロリーの計算には 使わない）を書いておく */
 export function GenderScreen() {
   const { navigate, registration, updateRegistration, registerOrder } = useAppState();
   const step = useStep('register-gender', registerOrder, 'register-nickname', 'register-height');
@@ -47,7 +47,7 @@ export function GenderScreen() {
         <br />
         教えてください
       </Heading>
-      <Lead>消費カロリーの計算に 使います</Lead>
+      <Lead>つぎに入れる 身長や体重の 最初の目安に 使います</Lead>
       <div className={s.choices}>
         <ChoiceGroup label="性別" options={OPTIONS} value={registration.gender} onChange={(gender) => updateRegistration({ gender })} />
       </div>

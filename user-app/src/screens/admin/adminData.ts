@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAppState } from '../../flow/AppState';
-import { canSeeUser, summarize, visibleUsers, type UserSummary } from '../../lib/admin';
+import { canSeeUser, summarize, visibleUsers, type AdminViewUser, type UserSummary } from '../../lib/admin';
 import { fetchAdminUserDetail, fetchAdminUsers } from '../../lib/adminServer';
 import { now } from '../../lib/dates';
 import { serverConfig } from '../../lib/serverConfig';
 import { getStore, useStore } from '../../lib/store';
-import type { AdminAccount, AppUser } from '../../lib/types';
+import type { AdminAccount } from '../../lib/types';
 
 /**
  * 利用者の一覧（AM-02・AP-02）のデータ。
@@ -34,7 +34,7 @@ export function useAdminSnapshot(account: AdminAccount) {
     if (res.status === 'ok') {
       setSnapshot({
         at: res.fetchedAt,
-        list: res.users.map((u) => summarize(u, res.fetchedAt)),
+        list: res.users.map((u) => summarize(u, res.fetchedAt, res.today)),
         loading: false,
         error: null,
       });
@@ -78,7 +78,7 @@ export function useAdminSnapshot(account: AdminAccount) {
  */
 export function useAdminSelectedUser(): {
   account: AdminAccount;
-  user: AppUser | null;
+  user: AdminViewUser | null;
   summary: UserSummary | null;
   loading: boolean;
   error: string | null;
@@ -93,7 +93,7 @@ export function useAdminSelectedUser(): {
   const localSummary = useMemo(() => (localVisible ? summarize(localVisible, now()) : null), [localVisible]);
 
   const [remote, setRemote] = useState<{
-    user: AppUser | null;
+    user: AdminViewUser | null;
     summary: UserSummary | null;
     loading: boolean;
     error: string | null;
@@ -114,7 +114,7 @@ export function useAdminSelectedUser(): {
     if (res.status === 'ok') {
       setRemote({
         user: res.user,
-        summary: summarize(res.user, res.fetchedAt),
+        summary: summarize(res.user, res.fetchedAt, res.today),
         loading: false,
         error: null,
       });
