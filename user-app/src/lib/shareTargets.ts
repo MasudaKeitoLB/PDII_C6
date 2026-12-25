@@ -11,8 +11,11 @@ export const SHARE_TARGETS = {
   careManager: { role: 'ケアマネージャー' },
 } as const;
 
-/** 見せるもの。管理者に 見える 項目（サーバーの SQL の hoho.admin_user_json）と そろえる（M-03） */
-export const SHARED_ITEMS = 'お名前・年齢・介護レベル・目標歩数・歩数・歩いた距離・消費カロリー';
+/**
+ * 見せるもの。管理者に 見える 項目（サーバーの SQL の hoho.admin_user_json）と そろえる（M-03）。
+ * 短いスマホでも ボタンを 押す前に 読めるように、2行に おさまる 長さに する（e2e の 57）
+ */
+export const SHARED_ITEMS = 'お名前・年齢・介護レベル・歩数・目標・歩いた距離・カロリー';
 
 export interface ShareTargetView {
   id: ShareTarget;

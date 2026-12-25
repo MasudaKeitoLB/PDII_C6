@@ -43,5 +43,5 @@ test('施設の名前は サーバーから 来たもの。来ていなければ
 });
 
 test('見せるものの 文に、管理者に 見える 項目が ぜんぶ ある（M-03）', () => {
-  for (const item of ['お名前', '年齢', '介護レベル', '目標歩数', '歩数', '歩いた距離', '消費カロリー']) assert.ok(SHARED_ITEMS.split('・').includes(item), item);
+  for (const item of ['お名前', '年齢', '介護レベル', '歩数', '目標', '歩いた距離', 'カロリー']) assert.ok(SHARED_ITEMS.split('・').includes(item), item);
 });

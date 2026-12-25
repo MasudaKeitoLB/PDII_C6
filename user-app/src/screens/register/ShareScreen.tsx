@@ -51,7 +51,7 @@ export function ShareScreen() {
         </IconItem>
         <div className={s.shareDivider} />
         <IconItem icon={personIcon} title={SHARE_TARGETS.careManager.role} iconGap={16.3} iconTop={10} textGap={1}>
-          担当の方（施設が 登録した方）
+          施設が 登録した 担当の方
         </IconItem>
       </InfoCard>
       <InfoCard tone="sand" className={s.shareWhat}>
