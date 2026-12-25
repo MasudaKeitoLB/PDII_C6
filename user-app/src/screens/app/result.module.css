@@ -34,6 +34,7 @@
   align-items: flex-start;
   /* 文字や 数字が 大きくて 1行に 入らないときは、数字が 次の行の 右へ 下がる */
   flex-wrap: wrap;
+  row-gap: 8px;
   min-height: 34px;
   margin-top: 14px;
   padding: 0 23px 0 67px;

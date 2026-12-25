@@ -30,8 +30,8 @@
   color: var(--color-white);
 }
 :root[data-text-size="large"] .pointLabel {
-  top: 7px;
-  font-size: 16px;
+  top: 6px;
+  font-size: 17px;
 }
 :root[data-text-size="xlarge"] .pointLabel {
   top: 6px;

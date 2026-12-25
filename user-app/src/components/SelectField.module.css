@@ -44,6 +44,11 @@
   color: var(--color-sumi-soft);
 }
 
+/* 文字を 大きくして 2行に なったときも、上の ふちから はなす */
+:root[data-text-size] .select {
+  padding-top: 8px;
+}
+
 .placeholder {
   font-size: var(--fs-lead);
   font-weight: 400;

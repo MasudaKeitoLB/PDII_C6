@@ -76,6 +76,9 @@
 
 /* 歩いていないのに 出たときの 逃げ道：歩いている人が つい 押さないよう、台より ひかえめに（ふちだけ・細い字）する */
 .hold {
+  /* ことばの 途中では 折らない（空白で 折る） */
+  word-break: keep-all;
+  overflow-wrap: anywhere;
   position: relative;
   display: grid;
   place-items: center;
@@ -158,30 +161,36 @@
   }
 }
 
-/* 文字が とても大きい × 短い画面：絵を 小さくして 文字と ボタンを 先に 見せる（H-01b と 同じ 考え） */
+/* 文字を 大きくしたとき × 短い画面：絵を 小さくして 文字と ボタンを 先に 見せる（H-01b と 同じ 考え） */
 @media (max-height: 720px) {
-  :root[data-text-size='xlarge'] [data-screen='phone'] .lock {
+  :root[data-text-size] [data-screen='phone'] .lock {
     padding-top: calc(var(--safe-top) + 10px);
     padding-bottom: calc(var(--safe-bottom) + 10px);
   }
-  :root[data-text-size='xlarge'] [data-screen='phone'] .lock > [data-walk-scene] {
+  :root[data-text-size] [data-screen='phone'] .lock > [data-walk-scene] {
     margin-top: calc(12px - 66px);
     clip-path: inset(66px 0 0);
   }
-  :root[data-text-size='xlarge'] [data-screen='phone'] .headline {
+  :root[data-text-size] [data-screen='phone'] .headline {
     margin-top: 16px;
     line-height: 44px;
   }
-  :root[data-text-size='xlarge'] [data-screen='phone'] .sub {
+  :root[data-text-size] [data-screen='phone'] .sub {
     margin-block: 10px;
     line-height: 1.4;
   }
-  :root[data-text-size='xlarge'] [data-screen='phone'] .hold {
+  :root[data-text-size] [data-screen='phone'] .hold {
     margin-top: 8px;
   }
 }
 @media (max-height: 630px) {
   :root[data-text-size='xlarge'] [data-screen='phone'] .lock > [data-walk-scene] {
     display: none;
+  }
+}
+@media (max-height: 610px) {
+  :root[data-text-size] [data-screen='phone'] .headline {
+    margin-top: 12px;
+    line-height: 40px;
   }
 }

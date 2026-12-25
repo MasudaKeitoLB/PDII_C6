@@ -33,7 +33,9 @@ export function ShareScreen() {
         <>
           <Button onClick={() => decide(true)}>見せてよい</Button>
           <Button variant="secondary" onClick={() => decide(false)}>
-            今は見せない
+            今は
+            <wbr />
+            見せない
           </Button>
         </>
       }
